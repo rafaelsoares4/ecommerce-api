@@ -13,7 +13,7 @@ export const envSchema = z.object({
     .string()
     .min(32, 'use ao menos 32 caracteres')
     .refine((key) => key !== ADMIN_API_KEY_PLACEHOLDER, {
-      message: 'troque o valor de exemplo do .env.example (gere com: openssl rand -hex 32)',
+      error: 'troque o valor de exemplo do .env.example (gere com: openssl rand -hex 32)',
     }),
 });
 

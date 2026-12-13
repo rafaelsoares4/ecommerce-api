@@ -10,7 +10,7 @@ Monólito modular em NestJS. O sistema é um processo só, dividido em módulos 
 | Linguagem | TypeScript 5.9, `strict` |
 | Banco | PostgreSQL 17 via Prisma 7 (driver adapter `@prisma/adapter-pg`) |
 | Cache e filas | Redis 8 (`ioredis`; BullMQ quando houver jobs) |
-| Validação | Zod 4 (`nestjs-zod` no pipe global e no `.env`) |
+| Validação | Zod 4 (`nestjs-zod` nos DTOs e no pipe global; Zod puro no `.env`) |
 | Testes | Jest; e2e com Testcontainers e supertest |
 
 ## Mapa de módulos
@@ -37,10 +37,15 @@ src/
 ```
 catalog/
   catalog.module.ts
-  catalog.controller.ts     # HTTP: rotas, DTOs Zod, status
-  catalog.service.ts        # regras
-  catalog.repository.ts     # Prisma
-  dto/
+  slug.ts                    # regras e utilitários compartilhados entre os recursos
+  products/                  # um recurso por pasta quando o módulo tem vários
+    catalog-rules.ts         # regras puras do recurso, testadas sem banco
+    products.controller.ts   # HTTP: rotas, DTOs Zod, status
+    products.service.ts      # regras e orquestração
+    products.repository.ts   # Prisma
+    products.views.ts        # visões de resposta (pública e admin)
+    products.types.ts        # tipos do módulo (sem tipos do Prisma para fora do repositório)
+    dto/
 ```
 
 **Módulo hexagonal**, onde a regra de negócio é rica:
@@ -71,7 +76,7 @@ As rotas exigem **permissões**, nunca papéis: `@RequirePermissions('catalog:wr
 Dois guards globais, nesta ordem:
 
 1. **Autenticação** identifica quem pediu e preenche `request.principal`. Hoje é o `ApiKeyAuthGuard`, **provisório**: o header `x-api-key` com a `ADMIN_API_KEY` dá as permissões do papel `admin`. Quando o módulo de auth existir, ele dá lugar a um guard que lê o usuário do JWT, sem mudar nenhuma rota.
-2. **Autorização** (`PermissionsGuard`) confere as permissões contra as da rota: 401 para quem não se identificou, 403 para quem não tem a permissão. Rota sem `@RequirePermissions` é pública.
+2. **Autorização** (`PermissionsGuard`) confere as permissões contra as da rota: 401 para quem não se identificou, 403 para quem não tem a permissão. Rota sem `@RequirePermissions` é pública. Credencial **inválida** é recusada com 401 em qualquer rota, inclusive nas públicas: quem manda uma chave errada é avisado em vez de seguir como anônimo.
 
 O RBAC não cobre **autorização por recurso** (um cliente ver só os próprios pedidos): isso é conferido no caso de uso, respondendo 404 quando o recurso não é de quem pediu.
 

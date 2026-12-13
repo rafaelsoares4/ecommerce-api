@@ -168,10 +168,12 @@ export class ProductsService {
 
   async archiveVariant(variantId: string) {
     const productId = await this.products.inTransaction(async (tx) => {
-      const variant = await tx.findVariant(variantId);
-      if (!variant) throw new NotFoundError('Variante não encontrada');
+      const found = await tx.findVariant(variantId);
+      if (!found) throw new NotFoundError('Variante não encontrada');
       // A FK da variante é Restrict e produtos não se apagam: a linha sempre existe.
-      const product = (await tx.lockProduct(variant.productId))!;
+      const product = (await tx.lockProduct(found.productId))!;
+      // Relida depois da trava: outra requisição pode ter arquivado a mesma variante.
+      const variant = (await tx.findVariant(variantId))!;
       assertCanArchiveVariant(
         product.status,
         variant.status,

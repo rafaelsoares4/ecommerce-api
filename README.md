@@ -38,6 +38,14 @@ curl http://localhost:3333/health
 
 As rotas `/admin` exigem, por enquanto, o header `x-api-key` com a `ADMIN_API_KEY` do `.env` (ver [ARCHITECTURE.md](ARCHITECTURE.md#autorização-rbac-por-permissões)).
 
+## CI
+
+Cada PR e cada push na `main` rodam o `.github/workflows/ci.yml`: typecheck, lint, formatação e unitários num job, e o e2e (Testcontainers com Postgres e Redis reais) em outro.
+
+## Dependências
+
+- `overrides.effect` no `package.json`: o `@prisma/config` 7.10 fixa o `effect` numa versão com vulnerabilidade alta conhecida; o override força a correção (`^3.22.6`). Remover quando o Prisma atualizar a dependência.
+
 ## Scripts
 
 | Script | O que faz |

@@ -2,7 +2,7 @@
 
 Lido em 13/12/2026, nas páginas `prisma.io/docs/orm/v7/...`. As páginas sem `/v7/` já mostram o Prisma 8 (RC) e não valem aqui.
 
-## O que mudou no 7 ([guia de upgrade](https://www.prisma.io/docs/orm/more/upgrade-guides/upgrading-versions/upgrading-to-prisma-7))
+## O que mudou no 7 ([guia de upgrade](https://www.prisma.io/docs/guides/upgrade-prisma-orm/v7))
 
 - **Requisitos:** Node 20.19 ou mais novo e TypeScript 5.4 ou mais novo.
 - **Generator e adapter:** o generator é o `prisma-client`, com `output` obrigatório, e o cliente gerado sai de `node_modules`. O driver adapter (`PrismaPg`) é obrigatório, e as opções `datasources` e `datasourceUrl` do construtor foram removidas.
@@ -29,7 +29,7 @@ Lido em 13/12/2026, nas páginas `prisma.io/docs/orm/v7/...`. As páginas sem `/
 - O padrão é ReadCommitted. Com `Serializable`, faça retry só no erro `P2034`; a doc mostra 5 tentativas.
 - A doc sugere controle otimista: uma coluna `version` mais `updateMany` com `where { id, version }`, conferindo o `count`.
 
-## SQL cru ([raw-queries](https://www.prisma.io/docs/orm/prisma-client/using-raw-sql/raw-queries))
+## SQL cru ([raw-queries](https://www.prisma.io/docs/orm/v7/prisma-client/using-raw-sql/raw-queries))
 
 **Segurança**
 - Use `$queryRaw` e `$executeRaw` só com tagged template ou `Prisma.sql`. As variantes `Unsafe` com texto montado a partir de entrada do usuário permitem SQL injection.

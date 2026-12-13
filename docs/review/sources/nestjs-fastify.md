@@ -29,7 +29,7 @@ Lido em 13/12/2026. As páginas do Nest mostram a versão 12, e o que é só do 
 **Fastify no Nest** ([performance](https://docs.nestjs.com/techniques/performance))
 - Middleware no Fastify recebe o `req`/`res` cru do Node, roda antes do parse do body e não tem `params`. Validação que precisa do corpo vai em guard ou pipe.
 - Use `reply.status().send()`. O `response.json()` dos exemplos com Express quebra aqui.
-- Fora de container, o Fastify só escuta em localhost; para aceitar conexões de fora, use `0.0.0.0`.
+- Por padrão o Fastify escuta só em localhost; dentro de um container isso impede qualquer conexão de fora, daí o `host: '0.0.0.0'` no `listen`.
 
 **Segurança** ([helmet](https://docs.nestjs.com/security/helmet), [rate-limiting](https://docs.nestjs.com/security/rate-limiting))
 - No Nest 11, os headers de segurança vêm de `@fastify/helmet` via `app.register`. O `app.useSecurityHeaders()` é **só do 12**.

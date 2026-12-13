@@ -23,7 +23,7 @@ Os resumos estão escritos com palavras nossas. Não são cópia das documentaç
 
 ## Armadilhas de versão
 
-- **Prisma:** as páginas sem `/v7/` no endereço (`prisma.io/docs/orm/...`) já mostram o **Prisma 8 (RC)**, com outra API de transação (`db.transaction`) e outros códigos de erro. Para este projeto, use os endereços `prisma.io/docs/orm/v7/...`.
+- **Prisma:** as páginas sem `/v7/` no endereço (`prisma.io/docs/orm/...`) já mostram o **Prisma 8 (RC)**, com outra API de transação (`db.transaction`) e outros códigos de erro. Para este projeto, use os endereços `prisma.io/docs/orm/v7/...`. Exceção: o guia de upgrade, que fica em `prisma.io/docs/guides/upgrade-prisma-orm/v7`.
 - **Nest:** `docs.nestjs.com` mostra a versão 12. Algumas APIs não existem no 11, como `app.useSecurityHeaders()`. O projeto fica no Nest 11 porque o `nestjs-zod` não suporta o 12.
 - **Zod:** comportamentos mudaram dentro do 4.x (por exemplo, `z.any()` passou a exigir a chave a partir do 4.4). Confira a versão instalada.
 - **ioredis:** está na série 6 e o projeto usa a 5. O README diz que, para projetos novos, o cliente recomendado é o `node-redis`, e que o ioredis tem manutenção *best-effort*.

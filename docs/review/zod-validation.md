@@ -11,7 +11,7 @@ Pipe global: `AppValidationPipe` (`src/shared/http/validation.ts`), que responde
 - [ ] Normalização na borda: `.trim()`, `.toLowerCase()` em email, `.toUpperCase()` em SKU, antes das regras.
 - [ ] Formatos do Zod 4 como funções de topo: `z.email()`, `z.uuid()`, `z.url()`, `z.iso.datetime()` (as formas `z.string().email()` estão obsoletas no 4).
 - [ ] Query string chega como texto: `z.coerce.number().int()` para números, com `default` e `max` (ex.: `limit`). Booleano de query **não** usar `z.coerce.boolean()` (`"false"` vira `true`); usar `z.enum(['true','false']).transform(...)` ou `z.stringbool()`.
-- [ ] Mensagens de erro em português nas regras que o cliente final vê, pelo parâmetro `error` (`{ error: '...' }` ou string); `message`, `invalid_type_error` e `errorMap` são do Zod 3.
+- [ ] Mensagens de erro em português nas regras que o cliente final vê, pelo parâmetro `error` (`{ error: '...' }` ou string); `message` ainda funciona no 4, mas está obsoleto; `invalid_type_error`, `required_error` e `errorMap` foram removidos.
 - [ ] `.default(x)`: `x` já no formato de saída (não passa pela validação); `.prefault(x)` quando precisa validar.
 - [ ] Inteiros com `z.int()` (inteiro seguro) ou `z.number().int()`; nada de `.safe()`.
 - [ ] Chaves de `z.record` com transformação (`trim`, `toLowerCase`) podem colidir e o último valor vence: conferir duplicatas antes (ver `selectionSchema` no catálogo).

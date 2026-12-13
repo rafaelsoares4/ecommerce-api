@@ -1,4 +1,5 @@
 import request from 'supertest';
+import { PrismaService } from '../src/shared/database/prisma.service';
 import { ADMIN_KEY, startTestApp, type TestApp } from './support/test-app';
 
 describe('Catálogo (e2e, Postgres real)', () => {
@@ -431,6 +432,42 @@ describe('Catálogo (e2e, Postgres real)', () => {
           { path: 'variants.0.options.Cor', message: 'não use "=" nem "|"' },
         ]),
       );
+    });
+
+    it('400 para mais de 3 opções na variante, antes da checagem de duplicatas', async () => {
+      const created = (await admin.post('/admin/products', bermuda('MX')).expect(201)).body;
+      // Mais de 3 chaves E uma duplicata: com o abort, só o erro do teto aparece. Sem ele, a
+      // checagem quadrática de duplicatas também rodaria e somaria um segundo erro.
+      const options = { Cor: 'Azul', cor: 'Verde', Tamanho: 'M', Material: 'Linho' };
+
+      const res = await admin
+        .post(`/admin/products/${created.id}/variants`, { sku: 'BER-MX-X', priceCents: 1, options })
+        .expect(400);
+      expect(res.body.issues).toEqual([{ path: 'options', message: 'no máximo 3 opções' }]);
+    });
+
+    it('arquivar a mesma variante duas vezes ao mesmo tempo: uma passa, a outra é 422 "já arquivada"', async () => {
+      const created = (await admin.post('/admin/products', bermuda('AR')).expect(201)).body;
+      const [variant] = created.variants as { id: string }[];
+
+      const results = await Promise.all([
+        admin.post(`/admin/variants/${variant.id}/archive`),
+        admin.post(`/admin/variants/${variant.id}/archive`),
+      ]);
+
+      expect(results.map((r) => r.status).sort()).toEqual([200, 422]);
+      expect(results.find((r) => r.status === 422)!.body.message).toBe(
+        'A variante já está arquivada',
+      );
+    });
+
+    it('o banco recusa preço negativo mesmo fora da API (CHECK price_cents >= 0)', async () => {
+      const created = (await admin.post('/admin/products', bermuda('CK')).expect(201)).body;
+      const prisma = ctx.app.get(PrismaService);
+
+      await expect(
+        prisma.$executeRaw`UPDATE product_variants SET price_cents = -1 WHERE id = ${created.variants[0].id}::uuid`,
+      ).rejects.toThrow(/check constraint/i);
     });
 
     it('400 para a mesma opção escolhida duas vezes (outra grafia ou espaços)', async () => {

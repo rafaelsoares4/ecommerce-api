@@ -11,6 +11,9 @@ const skuSchema = z
 
 /** Centavos inteiros; o teto (R$ 1 milhão) barra erro de digitação e estouro em somas. */
 const priceCentsSchema = z.number().int().min(0).max(100_000_000);
+/** Um produto tem no máximo 3 dimensões de variação (Cor, Tamanho, Material). */
+const MAX_OPTIONS = 3;
+
 /** Sem "=" e "|": são os separadores do optionsKey ("Cor=Azul|Tamanho=M"). */
 const optionTextSchema = z
   .string()
@@ -25,6 +28,12 @@ const optionTextSchema = z
  */
 const selectionSchema = z
   .record(z.string(), z.string())
+  // Antes da checagem de duplicatas, que é quadrática: sem este teto, milhares de chaves
+  // num corpo pequeno travariam o event loop por segundos.
+  .refine((selection) => Object.keys(selection).length <= MAX_OPTIONS, {
+    error: `no máximo ${MAX_OPTIONS} opções`,
+    abort: true,
+  })
   .refine(
     (selection) => {
       const keys = Object.keys(selection);
@@ -50,7 +59,7 @@ export const CreateProductSchema = z.object({
   // Limites de tamanho: um pedido não pode gerar milhares de linhas numa transação.
   options: z
     .array(z.object({ name: optionTextSchema, values: z.array(optionTextSchema).min(1).max(50) }))
-    .max(3)
+    .max(MAX_OPTIONS)
     .default([]),
   variants: z.array(VariantSchema).min(1).max(100),
 });
