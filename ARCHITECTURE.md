@@ -18,7 +18,7 @@ Monólito modular em NestJS. O sistema é um processo só, dividido em módulos 
 ```
 src/
   modules/
-    catalog/      # produtos, categorias            → camadas
+    catalog/      # categorias, produtos, variantes → camadas (regras puras em catalog-rules.ts)
     customers/    # clientes, endereços             → camadas
     auth/         # login, tokens                   → camadas
     cart/         # carrinho                        → camadas
@@ -64,6 +64,26 @@ Um módulo novo escolhe um dos dois e segue o modelo por inteiro. Nada de padrã
 5. **Validação na borda.** Toda entrada HTTP passa por um DTO Zod (`createZodDto`). Dentro do domínio, invariantes são garantidas pelas próprias entidades.
 6. **Config tipada.** Variáveis de ambiente só entram por `src/shared/config/env.ts`; a aplicação não sobe se alguma estiver inválida.
 
+## Autorização (RBAC por permissões)
+
+As rotas exigem **permissões**, nunca papéis: `@RequirePermissions('catalog:write')`. Os papéis são conjuntos de permissões, em `src/shared/auth/permissions.ts`; criar um papel novo não muda nenhuma rota.
+
+Dois guards globais, nesta ordem:
+
+1. **Autenticação** identifica quem pediu e preenche `request.principal`. Hoje é o `ApiKeyAuthGuard`, **provisório**: o header `x-api-key` com a `ADMIN_API_KEY` dá as permissões do papel `admin`. Quando o módulo de auth existir, ele dá lugar a um guard que lê o usuário do JWT, sem mudar nenhuma rota.
+2. **Autorização** (`PermissionsGuard`) confere as permissões contra as da rota: 401 para quem não se identificou, 403 para quem não tem a permissão. Rota sem `@RequirePermissions` é pública.
+
+O RBAC não cobre **autorização por recurso** (um cliente ver só os próprios pedidos): isso é conferido no caso de uso, respondendo 404 quando o recurso não é de quem pediu.
+
+## Catálogo
+
+- **Produto** é o que aparece na vitrine; **variante** é o que se vende (SKU, preço, estoque). Todo produto tem ao menos uma variante; produto sem variação tem uma variante sem opções. Estoque, carrinho e pedidos sempre usam `variantId`.
+- **Opções normalizadas**: o produto declara opções (Cor, Tamanho) e valores; cada variante aponta para um valor de cada opção. `options_key` + `@@unique([productId, optionsKey])` impede combinação repetida.
+- **Status do produto** é uma máquina de estados (`catalog-rules.ts`): `publish` (DRAFT→ACTIVE), `unpublish`, `archive`, `restore`. Produto ativo precisa de ao menos uma variante ativa.
+- **Concorrência**: operações que dependem da contagem de variantes ativas (publicar, arquivar variante) travam a linha do produto (`SELECT … FOR UPDATE`) dentro da transação.
+- **Nada se apaga**: produtos e variantes são arquivados, porque pedidos apontam para eles.
+- **Erros**: regra violada → 422; slug, SKU ou combinação repetidos → 409 (pela constraint única do banco); entrada inválida → 400 com a lista de campos.
+
 ## Regras de domínio que valem para todo o projeto
 
 - **Dinheiro em centavos inteiros** (`Money`), nunca `float`.
@@ -84,6 +104,6 @@ Feature nova entra com teste. Bug em fluxo importante entra com um teste que rep
 
 ## Roteiro
 
-1. **Fase 1, núcleo:** este monólito, módulo a módulo (catálogo → clientes/auth → carrinho → estoque → pedidos → pagamentos simulados).
+1. **Fase 1, núcleo:** este monólito, módulo a módulo (catálogo ✓ → clientes/auth → carrinho → estoque → pedidos → pagamentos simulados).
 2. **Fase 2, primeiro serviço distribuído:** extrair pagamentos ou estoque para um serviço TypeScript separado, com RabbitMQ ou Kafka, outbox e saga.
 3. **Fase 3, operar em escala:** Kubernetes local, OpenTelemetry e teste de carga com k6.

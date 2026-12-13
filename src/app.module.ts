@@ -1,19 +1,27 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
-import { APP_PIPE } from '@nestjs/core';
-import { ZodValidationPipe } from 'nestjs-zod';
+import { APP_FILTER, APP_PIPE } from '@nestjs/core';
+import { CatalogModule } from './modules/catalog/catalog.module';
 import { HealthModule } from './modules/health/health.module';
+import { AuthzModule } from './shared/auth/auth.module';
 import { RedisModule } from './shared/cache/redis.module';
 import { validateEnv } from './shared/config/env';
 import { DatabaseModule } from './shared/database/database.module';
+import { ApplicationErrorFilter } from './shared/errors/application-error.filter';
+import { AppValidationPipe } from './shared/http/validation';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true, cache: true, validate: validateEnv }),
     DatabaseModule,
     RedisModule,
+    AuthzModule,
     HealthModule,
+    CatalogModule,
   ],
-  providers: [{ provide: APP_PIPE, useClass: ZodValidationPipe }],
+  providers: [
+    { provide: APP_PIPE, useClass: AppValidationPipe },
+    { provide: APP_FILTER, useClass: ApplicationErrorFilter },
+  ],
 })
 export class AppModule {}

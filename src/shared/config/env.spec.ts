@@ -1,8 +1,9 @@
-import { validateEnv } from './env';
+import { ADMIN_API_KEY_PLACEHOLDER, validateEnv } from './env';
 
 const valid = {
   DATABASE_URL: 'postgresql://user:pass@localhost:5433/db?schema=public',
   REDIS_URL: 'redis://localhost:6380',
+  ADMIN_API_KEY: 'k'.repeat(32),
 };
 
 describe('validateEnv', () => {
@@ -19,6 +20,16 @@ describe('validateEnv', () => {
   it('falha quando a URL do banco não é do Postgres', () => {
     expect(() => validateEnv({ ...valid, DATABASE_URL: 'mysql://localhost/db' })).toThrow(
       /DATABASE_URL/,
+    );
+  });
+
+  it('falha com chave de administração curta', () => {
+    expect(() => validateEnv({ ...valid, ADMIN_API_KEY: 'curta' })).toThrow(/ADMIN_API_KEY/);
+  });
+
+  it('recusa subir com a chave de exemplo do .env.example', () => {
+    expect(() => validateEnv({ ...valid, ADMIN_API_KEY: ADMIN_API_KEY_PLACEHOLDER })).toThrow(
+      /troque o valor de exemplo/,
     );
   });
 

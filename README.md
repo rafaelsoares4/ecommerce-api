@@ -11,8 +11,9 @@ API de e-commerce em TypeScript: monólito modular com NestJS, Fastify, Prisma, 
 
 ```bash
 npm install            # também gera o cliente do Prisma
-cp .env.example .env
+cp .env.example .env   # e troque a ADMIN_API_KEY: openssl rand -hex 32
 npm run db:up          # Postgres na porta 5433 e Redis na 6380
+npx prisma migrate deploy
 npm run start:dev
 ```
 
@@ -20,6 +21,22 @@ npm run start:dev
 curl http://localhost:3333/health
 # {"status":"ok","checks":{"database":"up","redis":"up"}}
 ```
+
+## Rotas
+
+| Rota | Acesso | O que faz |
+|---|---|---|
+| `GET /health` | público | Estado do Postgres e do Redis |
+| `GET /categories` | público | Árvore de categorias |
+| `GET /products?category=&cursor=&limit=` | público | Vitrine: produtos publicados, com o menor preço |
+| `GET /products/:slug` | público | Produto com opções e variantes à venda |
+| `POST /admin/categories`, `PATCH /admin/categories/:id` | `catalog:write` | Gestão de categorias |
+| `GET/POST /admin/products`, `GET/PATCH /admin/products/:id` | `catalog:write` | Gestão de produtos (inclui rascunhos e arquivados) |
+| `POST /admin/products/:id/{publish,unpublish,archive,restore}` | `catalog:write` | Mudança de status |
+| `POST /admin/products/:id/variants` | `catalog:write` | Nova variante (aceita valor novo de opção existente) |
+| `PATCH /admin/variants/:id`, `POST /admin/variants/:id/{archive,restore}` | `catalog:write` | Preço e status da variante |
+
+As rotas `/admin` exigem, por enquanto, o header `x-api-key` com a `ADMIN_API_KEY` do `.env` (ver [ARCHITECTURE.md](ARCHITECTURE.md#autorização-rbac-por-permissões)).
 
 ## Scripts
 
