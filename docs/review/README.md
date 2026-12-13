@@ -1,0 +1,33 @@
+# Guias de revisão de código
+
+Base de conhecimento do **Rev**, o agente revisor (`.claude/agents/rev.md`). Também serve para quem revisa à mão. Toda mudança passa pela revisão **antes do commit**.
+
+| Guia | Quando ler |
+|---|---|
+| [architecture.md](architecture.md) | Sempre. Fronteiras de módulo, os dois padrões, regras de domínio. |
+| [typescript.md](typescript.md) | Sempre. |
+| [nestjs-fastify.md](nestjs-fastify.md) | Controllers, módulos, providers, guards, pipes, filtros, `main.ts`. |
+| [prisma-postgres.md](prisma-postgres.md) | `schema.prisma`, migrações, repositórios, transações, SQL cru. |
+| [zod-validation.md](zod-validation.md) | DTOs, `env.ts`, qualquer entrada externa. |
+| [redis.md](redis.md) | Cache, rate limit, locks, filas. |
+| [security.md](security.md) | Rotas, auth, tokens, segredos, entrada de usuário, dados pessoais. |
+| [testing.md](testing.md) | Sempre: toda feature tem teste, todo bug importante tem regressão. |
+
+## Fontes de verdade
+
+Os guias derivam das documentações oficiais da versão instalada, resumidas em [sources/](sources/README.md) com link e data de leitura. Ordem de autoridade: código instalado (`node_modules`) → doc oficial da versão → `ARCHITECTURE.md` → estes guias.
+
+## Prioridades
+
+| Nível | Significado | Commit? |
+|---|---|---|
+| **P1** | Bug, falha de segurança, perda ou corrupção de dado, quebra de regra de arquitetura, feature sem teste. | Bloqueia. |
+| **P2** | Risco real mas limitado: caso de borda sem tratamento, teste fraco, performance que vai doer, contrato HTTP inconsistente. | Corrigir antes do commit, ou justificar por escrito. |
+| **P3** | Legibilidade, nome, duplicação pequena, comentário faltando. | Opcional. |
+
+Um ponto só vira P1 ou P2 com o caminho concreto: a entrada, o que acontece e o que deveria acontecer. Preferência de estilo que o lint e o Prettier não cobram é P3, no máximo.
+
+## Fora do escopo da revisão
+
+- O que o `eslint`, o `prettier` e o `tsc` já pegam: o agente roda essas ferramentas e reporta a saída, sem repetir os pontos à mão.
+- Código que a mudança não tocou, a menos que a mudança dependa dele e ele esteja errado.

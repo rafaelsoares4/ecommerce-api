@@ -1,0 +1,39 @@
+# Fontes de verdade do Rev
+
+O Rev decide com base nestas fontes, nesta ordem. Quando duas fontes discordam, vale a mais alta da lista.
+
+1. **O código instalado.** `package-lock.json` diz qual versão roda. Os tipos e o código em `node_modules/<pacote>` dizem como ela se comporta. Na dúvida sobre uma API, o Rev confere ali (`.d.ts`, `CHANGELOG.md`) ou roda um trecho com `node -e`.
+2. **A documentação oficial da versão instalada.** Os resumos desta pasta foram lidos nas páginas oficiais e têm a data de leitura. Se um resumo não cobrir a dúvida, o Rev consulta a página oficial, no endereço da versão certa (ver "Armadilhas de versão").
+3. **As decisões do projeto:** [ARCHITECTURE.md](../../../ARCHITECTURE.md). Ele vence as boas práticas genéricas quando escolhe outro caminho de propósito.
+4. **Os guias de revisão:** [../](../README.md). São os checklists derivados das três fontes acima.
+
+## Resumos por stack
+
+| Arquivo | Versão no projeto | Fontes oficiais |
+|---|---|---|
+| [nestjs-fastify.md](nestjs-fastify.md) | Nest 11.2, Fastify 5.12 | docs.nestjs.com, fastify.dev |
+| [prisma.md](prisma.md) | Prisma 7.10 | prisma.io/docs/orm/v7 |
+| [postgres.md](postgres.md) | PostgreSQL 17 | postgresql.org/docs/17 |
+| [zod-typescript.md](zod-typescript.md) | Zod 4.6, TypeScript 5.9 | zod.dev, typescriptlang.org, typescript-eslint.io |
+| [redis-ioredis.md](redis-ioredis.md) | Redis 8, ioredis 5.11 | github.com/redis/ioredis |
+| [security-owasp.md](security-owasp.md) | OWASP API Top 10 2023 | owasp.org, cheatsheetseries.owasp.org |
+| [testing.md](testing.md) | Jest 30, Testcontainers 12 | jestjs.io, node.testcontainers.org, docs.nestjs.com |
+
+Os resumos estão escritos com palavras nossas. Não são cópia das documentações, e cada um traz o link para a página original.
+
+## Armadilhas de versão
+
+- **Prisma:** as páginas sem `/v7/` no endereço (`prisma.io/docs/orm/...`) já mostram o **Prisma 8 (RC)**, com outra API de transação (`db.transaction`) e outros códigos de erro. Para este projeto, use os endereços `prisma.io/docs/orm/v7/...`.
+- **Nest:** `docs.nestjs.com` mostra a versão 12. Algumas APIs não existem no 11, como `app.useSecurityHeaders()`. O projeto fica no Nest 11 porque o `nestjs-zod` não suporta o 12.
+- **Zod:** comportamentos mudaram dentro do 4.x (por exemplo, `z.any()` passou a exigir a chave a partir do 4.4). Confira a versão instalada.
+- **ioredis:** está na série 6 e o projeto usa a 5. O README diz que, para projetos novos, o cliente recomendado é o `node-redis`, e que o ioredis tem manutenção *best-effort*.
+
+## Como atualizar
+
+Quando uma dependência mudar de versão major ou minor, ou uma stack nova entrar no projeto (JWT, BullMQ, gateway de pagamento):
+
+1. Releia as páginas oficiais da versão nova.
+2. Atualize o resumo desta pasta, com a nova data de leitura.
+3. Ajuste o guia correspondente em `docs/review/`.
+
+A revisão desse diff é feita pelo próprio Rev.
