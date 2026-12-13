@@ -1,0 +1,12 @@
+// Modelos de persistência. Eles ficam na infraestrutura: o domínio de cada módulo
+// não importa nada daqui; os repositórios convertem com mappers (ver ARCHITECTURE.md).
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}

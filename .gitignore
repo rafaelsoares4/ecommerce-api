@@ -1,0 +1,19 @@
+# dependências e build
+node_modules/
+dist/
+coverage/
+
+# cliente gerado pelo Prisma (recriado no postinstall)
+src/generated/
+
+# ambiente
+.env
+.env.*
+!.env.example
+
+# sistema e editores
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.log
