@@ -1,6 +1,7 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 import { slugSchema } from '../../slug';
+import { PRODUCT_STATUSES, same } from '../catalog-rules';
 
 const skuSchema = z
   .string()
@@ -10,12 +11,35 @@ const skuSchema = z
 
 /** Centavos inteiros; o teto (R$ 1 milhão) barra erro de digitação e estouro em somas. */
 const priceCentsSchema = z.number().int().min(0).max(100_000_000);
-const optionTextSchema = z.string().trim().min(1).max(50);
+/** Sem "=" e "|": são os separadores do optionsKey ("Cor=Azul|Tamanho=M"). */
+const optionTextSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(50)
+  .regex(/^[^=|]+$/, 'não use "=" nem "|"');
+
+/**
+ * Escolha de cada opção ({ Cor: 'Azul' }). As chaves são conferidas antes do trim do record,
+ * que juntaria " Cor " e "Cor" guardando só o último valor; "cor" e "Cor" também são a mesma opção.
+ */
+const selectionSchema = z
+  .record(z.string(), z.string())
+  .refine(
+    (selection) => {
+      const keys = Object.keys(selection);
+      return keys.every(
+        (key, i) => keys.findIndex((other) => same(other.trim(), key.trim())) === i,
+      );
+    },
+    { error: 'opção escolhida mais de uma vez' },
+  )
+  .pipe(z.record(optionTextSchema, optionTextSchema));
 
 const VariantSchema = z.object({
   sku: skuSchema,
   priceCents: priceCentsSchema,
-  options: z.record(optionTextSchema, optionTextSchema).default({}),
+  options: selectionSchema.default({}),
 });
 
 export const CreateProductSchema = z.object({
@@ -59,7 +83,7 @@ export class ListProductsQueryDto extends createZodDto(
 export class AdminListProductsQueryDto extends createZodDto(
   z.object({
     category: slugSchema.optional(),
-    status: z.enum(['DRAFT', 'ACTIVE', 'ARCHIVED']).optional(),
+    status: z.enum(PRODUCT_STATUSES).optional(),
     ...pagination,
   }),
 ) {}

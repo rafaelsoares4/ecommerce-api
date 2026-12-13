@@ -287,4 +287,183 @@ describe('Catálogo (e2e, Postgres real)', () => {
       expect(second.nextCursor).toBeNull();
     });
   });
+
+  describe('gestão: edição, ciclo de vida e variantes', () => {
+    const missingId = '0190a000-0000-7000-8000-000000000000';
+    const bermuda = (suffix: string) =>
+      camiseta({
+        name: `Bermuda ${suffix}`,
+        variants: [
+          { sku: `BER-${suffix}-AZ-P`, priceCents: 7990, options: { Cor: 'Azul', Tamanho: 'P' } },
+          { sku: `BER-${suffix}-AZ-M`, priceCents: 7990, options: { Cor: 'Azul', Tamanho: 'M' } },
+        ],
+      });
+
+    it('edita o produto; 409 para slug de outro produto, 422 para categoria inexistente, 404 para id inexistente', async () => {
+      const created = (await admin.post('/admin/products', bermuda('ED')).expect(201)).body;
+      const other = (await admin.post('/admin/products', bermuda('ED2')).expect(201)).body;
+
+      const res = await admin
+        .patch(`/admin/products/${created.id}`, { name: 'Bermuda Jeans', categoryId: roupas.id })
+        .expect(200);
+      expect(res.body).toMatchObject({ name: 'Bermuda Jeans', category: { id: roupas.id } });
+
+      const conflict = await admin
+        .patch(`/admin/products/${created.id}`, { slug: other.slug })
+        .expect(409);
+      expect(conflict.body.message).toBe('Já existe um produto com esse slug');
+
+      const noCategory = await admin
+        .patch(`/admin/products/${created.id}`, { categoryId: missingId })
+        .expect(422);
+      expect(noCategory.body.message).toBe('A categoria não existe');
+
+      await admin.patch(`/admin/products/${missingId}`, { name: 'X' }).expect(404);
+      await admin.get(`/admin/products/${missingId}`).expect(404);
+    });
+
+    it('despublica, arquiva e restaura o produto', async () => {
+      const created = (await admin.post('/admin/products', bermuda('CV')).expect(201)).body;
+      const slug = created.slug as string;
+      await admin.post(`/admin/products/${created.id}/publish`).expect(200);
+      await http().get(`/products/${slug}`).expect(200);
+
+      const unpublished = await admin.post(`/admin/products/${created.id}/unpublish`).expect(200);
+      expect(unpublished.body.status).toBe('DRAFT');
+      await http().get(`/products/${slug}`).expect(404);
+
+      const archived = await admin.post(`/admin/products/${created.id}/archive`).expect(200);
+      expect(archived.body.status).toBe('ARCHIVED');
+      const blocked = await admin
+        .post(`/admin/products/${created.id}/variants`, {
+          sku: 'BER-CV-PR-P',
+          priceCents: 7990,
+          options: { Cor: 'Preto', Tamanho: 'P' },
+        })
+        .expect(422);
+      expect(blocked.body.message).toBe('Restaure o produto antes de adicionar variantes');
+
+      const restored = await admin.post(`/admin/products/${created.id}/restore`).expect(200);
+      expect(restored.body.status).toBe('DRAFT');
+      await admin.post(`/admin/products/${created.id}/restore`).expect(422);
+      await admin.post(`/admin/products/${missingId}/archive`).expect(404);
+    });
+
+    it('arquiva e restaura uma variante; 404 para variante inexistente', async () => {
+      const created = (await admin.post('/admin/products', bermuda('VR')).expect(201)).body;
+      const [variant] = created.variants as { id: string }[];
+
+      await admin.post(`/admin/variants/${variant.id}/archive`).expect(200);
+      const restored = await admin.post(`/admin/variants/${variant.id}/restore`).expect(200);
+      expect(restored.body.variants.find((v: { id: string }) => v.id === variant.id).status).toBe(
+        'ACTIVE',
+      );
+
+      const again = await admin.post(`/admin/variants/${variant.id}/restore`).expect(422);
+      expect(again.body.message).toBe('A variante já está ativa');
+      await admin.post(`/admin/variants/${missingId}/archive`).expect(404);
+      await admin.post(`/admin/variants/${missingId}/restore`).expect(404);
+    });
+
+    it('valor de opção em outra grafia é o mesmo valor: não duplica valor nem combinação', async () => {
+      const created = (await admin.post('/admin/products', bermuda('GR')).expect(201)).body;
+
+      const duplicated = await admin
+        .post(`/admin/products/${created.id}/variants`, {
+          sku: 'BER-GR-AZ-P-2',
+          priceCents: 7990,
+          options: { cor: 'azul', Tamanho: 'p' },
+        })
+        .expect(409);
+      expect(duplicated.body.message).toBe('Já existe uma variante com essa combinação de opções');
+
+      const added = await admin
+        .post(`/admin/products/${created.id}/variants`, {
+          sku: 'BER-GR-PR-P',
+          priceCents: 7990,
+          options: { Cor: 'PRETO', Tamanho: 'P' },
+        })
+        .expect(201);
+      expect(added.body.options[0]).toEqual({ name: 'Cor', values: ['Azul', 'Preto'] });
+      expect(added.body.variants.find((v: { sku: string }) => v.sku === 'BER-GR-PR-P').label).toBe(
+        'Preto / P',
+      );
+    });
+
+    it('na criação, a variante em outra grafia usa o valor declarado; duas grafias da mesma combinação são 422', async () => {
+      const res = await admin
+        .post('/admin/products', {
+          ...bermuda('CG'),
+          variants: [{ sku: 'BER-CG-1', priceCents: 7990, options: { cor: 'azul', tamanho: 'p' } }],
+        })
+        .expect(201);
+      expect(res.body.variants[0]).toMatchObject({
+        label: 'Azul / P',
+        options: { Cor: 'Azul', Tamanho: 'P' },
+      });
+
+      const repeated = await admin
+        .post('/admin/products', {
+          ...bermuda('CR'),
+          variants: [
+            { sku: 'BER-CR-1', priceCents: 7990, options: { Cor: 'Azul', Tamanho: 'P' } },
+            { sku: 'BER-CR-2', priceCents: 7990, options: { cor: 'AZUL', tamanho: 'p' } },
+          ],
+        })
+        .expect(422);
+      expect(repeated.body.message).toBe('Combinação repetida: Azul / P');
+    });
+
+    it('400 para "=" ou "|" em opção (são os separadores da chave da combinação)', async () => {
+      const res = await admin
+        .post(
+          '/admin/products',
+          camiseta({
+            name: 'Meia',
+            options: [{ name: 'Cor', values: ['Azul|Tamanho=M'] }],
+            variants: [{ sku: 'MEIA-1', priceCents: 1000, options: { Cor: 'Azul|Tamanho=M' } }],
+          }),
+        )
+        .expect(400);
+      expect(res.body.issues).toEqual(
+        expect.arrayContaining([
+          { path: 'options.0.values.0', message: 'não use "=" nem "|"' },
+          { path: 'variants.0.options.Cor', message: 'não use "=" nem "|"' },
+        ]),
+      );
+    });
+
+    it('400 para a mesma opção escolhida duas vezes (outra grafia ou espaços)', async () => {
+      const created = (await admin.post('/admin/products', bermuda('DP')).expect(201)).body;
+
+      for (const options of [
+        { Cor: 'Azul', cor: 'Preto', Tamanho: 'P' },
+        { ' Cor ': 'Azul', Cor: 'Preto', Tamanho: 'P' },
+      ]) {
+        const res = await admin
+          .post(`/admin/products/${created.id}/variants`, {
+            sku: 'BER-DP-X',
+            priceCents: 7990,
+            options,
+          })
+          .expect(400);
+        expect(res.body.issues).toEqual([
+          { path: 'options', message: 'opção escolhida mais de uma vez' },
+        ]);
+      }
+    });
+
+    it('edita a categoria; 409 para slug repetido e 404 para id inexistente', async () => {
+      const created = (await admin.post('/admin/categories', { name: 'Calçados' }).expect(201))
+        .body;
+
+      const res = await admin
+        .patch(`/admin/categories/${created.id}`, { name: 'Sapatos', slug: 'sapatos' })
+        .expect(200);
+      expect(res.body).toMatchObject({ name: 'Sapatos', slug: 'sapatos' });
+
+      await admin.patch(`/admin/categories/${created.id}`, { slug: 'roupas' }).expect(409);
+      await admin.patch(`/admin/categories/${missingId}`, { name: 'X' }).expect(404);
+    });
+  });
 });

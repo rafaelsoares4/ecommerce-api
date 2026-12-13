@@ -3,6 +3,7 @@ import {
   assertCanArchiveVariant,
   assertValidOptions,
   assertValidVariants,
+  canonicalSelection,
   combinationKey,
   nextProductStatus,
   variantLabel,
@@ -85,6 +86,39 @@ describe('assertValidVariants', () => {
     ],
   ])('recusa %s', (_, opts, variants, message) => {
     expect(() => assertValidVariants(opts, variants)).toThrow(message);
+  });
+});
+
+describe('canonicalSelection', () => {
+  it('usa a grafia cadastrada da opção e do valor, sem diferenciar maiúsculas e acentos', () => {
+    const withAccent: OptionInput[] = [{ name: 'Cor', values: ['Azul', 'Limão'] }];
+    expect(canonicalSelection(withAccent, { cor: 'AZUL' })).toEqual({ Cor: 'Azul' });
+    expect(canonicalSelection(withAccent, { Cor: 'limao' })).toEqual({ Cor: 'Limão' });
+  });
+
+  it('mantém como veio o valor novo e a opção que o produto não tem', () => {
+    expect(canonicalSelection(options, { Cor: 'Verde', Material: 'Couro' })).toEqual({
+      Cor: 'Verde',
+      Material: 'Couro',
+    });
+  });
+
+  it('recusa a mesma opção escolhida duas vezes em grafias diferentes', () => {
+    expect(() => canonicalSelection(options, { Cor: 'Azul', cor: 'Preto', Tamanho: 'P' })).toThrow(
+      new DomainError('Opção escolhida mais de uma vez: Cor'),
+    );
+  });
+
+  it('nomes que existem no protótipo de objetos são texto comum', () => {
+    const proto: OptionInput[] = [{ name: 'constructor', values: ['a'] }];
+    expect(canonicalSelection(proto, { constructor: 'A' })).toEqual({ constructor: 'a' });
+    expect(canonicalSelection(options, { toString: 'x' })).toEqual({ toString: 'x' });
+  });
+
+  it('a mesma combinação em outra grafia gera a mesma chave', () => {
+    const a = canonicalSelection(options, { Cor: 'Azul', Tamanho: 'P' });
+    const b = canonicalSelection(options, { cor: 'azul', tamanho: 'p' });
+    expect(combinationKey(b)).toBe(combinationKey(a));
   });
 });
 

@@ -36,8 +36,8 @@ model Category {
   parent    Category?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: Restrict)
   children  Category[] @relation("CategoryTree")
   products  Product[]
-  createdAt DateTime   @default(now()) @map("created_at")
-  updatedAt DateTime   @updatedAt @map("updated_at")
+  createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   @@index([parentId])
   @@map("categories")
@@ -53,8 +53,8 @@ model Product {
   category    Category         @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   options     ProductOption[]
   variants    ProductVariant[]
-  createdAt   DateTime         @default(now()) @map("created_at")
-  updatedAt   DateTime         @updatedAt @map("updated_at")
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   @@index([status, id])
   @@index([categoryId])
@@ -92,14 +92,15 @@ model ProductVariant {
   productId    String               @map("product_id") @db.Uuid
   product      Product              @relation(fields: [productId], references: [id], onDelete: Restrict)
   sku          String               @unique
+  /// Centavos; CHECK (price_cents >= 0) na migração 20261213221551_variant_price_check.
   priceCents   Int                  @map("price_cents")
   status       VariantStatus        @default(ACTIVE)
   /// Combinação de valores ("Cor=Azul|Tamanho=M"), ordenada pelo nome da opção. Com o @@unique,
   /// impede duas variantes com a mesma combinação, o que a tabela de ligação sozinha não garante.
   optionsKey   String               @map("options_key")
   optionValues VariantOptionValue[]
-  createdAt    DateTime             @default(now()) @map("created_at")
-  updatedAt    DateTime             @updatedAt @map("updated_at")
+  createdAt    DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   @@unique([productId, optionsKey])
   @@map("product_variants")

@@ -5,7 +5,8 @@ import { DomainError } from '../../../shared/errors/application-errors';
  * O serviço as chama antes de gravar; o banco tem as restrições únicas como segunda linha.
  */
 
-export type ProductStatus = 'DRAFT' | 'ACTIVE' | 'ARCHIVED';
+export const PRODUCT_STATUSES = ['DRAFT', 'ACTIVE', 'ARCHIVED'] as const;
+export type ProductStatus = (typeof PRODUCT_STATUSES)[number];
 export type VariantStatus = 'ACTIVE' | 'ARCHIVED';
 export type ProductTransition = 'publish' | 'unpublish' | 'archive' | 'restore';
 
@@ -21,7 +22,9 @@ export interface VariantInput {
   options: Record<string, string>;
 }
 
-const same = (a: string, b: string) => a.localeCompare(b, 'pt-BR', { sensitivity: 'base' }) === 0;
+/** Mesmo texto sem diferenciar maiúsculas e acentos ("azul" = "Azul", "limao" = "Limão"). */
+export const same = (a: string, b: string) =>
+  a.localeCompare(b, 'pt-BR', { sensitivity: 'base' }) === 0;
 
 function firstDuplicate(items: string[]): string | undefined {
   return items.find((item, i) => items.findIndex((other) => same(other, item)) !== i);
@@ -38,6 +41,27 @@ export function assertValidOptions(options: OptionInput[]): void {
       throw new DomainError(`Valor repetido na opção ${option.name}: ${repeatedValue}`);
     }
   }
+}
+
+/**
+ * Troca o nome de cada opção escolhida e o valor escolhido pela grafia já cadastrada
+ * ("azul" → "Azul"), sem diferenciar maiúsculas e acentos, como o assertValidOptions.
+ * Assim a mesma cor não vira dois valores nem duas variantes. O que não existe fica como veio.
+ */
+export function canonicalSelection(
+  options: OptionInput[],
+  selection: Record<string, string>,
+): Record<string, string> {
+  const result: Record<string, string> = {};
+  for (const [name, value] of Object.entries(selection)) {
+    const option = options.find((o) => same(o.name, name));
+    const key = option?.name ?? name;
+    // hasOwn, não `in`: nomes como "constructor" existem no protótipo de qualquer objeto.
+    if (Object.hasOwn(result, key))
+      throw new DomainError(`Opção escolhida mais de uma vez: ${key}`);
+    result[key] = option?.values.find((v) => same(v, value)) ?? value;
+  }
+  return result;
 }
 
 /** A variante escolhe exatamente um valor para cada opção, e nada além delas. */

@@ -7,10 +7,12 @@ import {
 } from '../../../shared/errors/application-errors';
 import { slugify } from '../slug';
 import {
+  PRODUCT_STATUSES,
   assertCanArchiveVariant,
   assertSelectionCoversOptions,
   assertValidOptions,
   assertValidVariants,
+  canonicalSelection,
   nextProductStatus,
   type ProductStatus,
   type ProductTransition,
@@ -77,7 +79,7 @@ export class ProductsService {
     limit: number;
   }): Promise<Page<ProductSummary>> {
     return this.products.list({
-      statuses: query.status ? [query.status] : ['DRAFT', 'ACTIVE', 'ARCHIVED'],
+      statuses: query.status ? [query.status] : [...PRODUCT_STATUSES],
       requireActiveVariant: false,
       categorySlug: query.category,
       cursor: query.cursor,
@@ -90,8 +92,15 @@ export class ProductsService {
   }
 
   /** Cria como rascunho: só aparece na vitrine depois de publicado. */
-  async create(input: CreateProductDto) {
-    assertValidOptions(input.options);
+  async create(dto: CreateProductDto) {
+    assertValidOptions(dto.options);
+    const input = {
+      ...dto,
+      variants: dto.variants.map((v) => ({
+        ...v,
+        options: canonicalSelection(dto.options, v.options),
+      })),
+    };
     assertValidVariants(input.options, input.variants);
     if (!(await this.products.categoryExists(input.categoryId))) {
       throw new DomainError('A categoria não existe');
@@ -132,12 +141,20 @@ export class ProductsService {
         if (locked.status === 'ARCHIVED') {
           throw new DomainError('Restaure o produto antes de adicionar variantes');
         }
+        // A linha está travada acima, então o produto existe.
         const product = (await tx.findById(productId)) as ProductRecord;
+        const variant = {
+          ...input,
+          options: canonicalSelection(
+            product.options.map((o) => ({ name: o.name, values: o.values.map((v) => v.value) })),
+            input.options,
+          ),
+        };
         assertSelectionCoversOptions(
           product.options.map((o) => o.name),
-          input,
+          variant,
         );
-        await tx.addVariant(product, input);
+        await tx.addVariant(product, variant);
       }),
     );
     return this.getForAdmin(productId);
@@ -153,6 +170,7 @@ export class ProductsService {
     const productId = await this.products.inTransaction(async (tx) => {
       const variant = await tx.findVariant(variantId);
       if (!variant) throw new NotFoundError('Variante não encontrada');
+      // A FK da variante é Restrict e produtos não se apagam: a linha sempre existe.
       const product = (await tx.lockProduct(variant.productId))!;
       assertCanArchiveVariant(
         product.status,
