@@ -5,7 +5,7 @@
   "description": "API de e-commerce em TypeScript: monólito modular com NestJS, Fastify, Prisma, PostgreSQL e Redis",
   "license": "UNLICENSED",
   "engines": {
-    "node": ">=24"
+    "node": ">=24.22.3 <25"
   },
   "scripts": {
     "build": "nest build",
