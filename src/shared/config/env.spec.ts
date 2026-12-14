@@ -1,9 +1,9 @@
-import { ADMIN_API_KEY_PLACEHOLDER, validateEnv } from './env';
+import { JWT_SECRET_PLACEHOLDER, validateEnv } from './env';
 
 const valid = {
   DATABASE_URL: 'postgresql://user:pass@localhost:5433/db?schema=public',
   REDIS_URL: 'redis://localhost:6380',
-  ADMIN_API_KEY: 'k'.repeat(32),
+  JWT_SECRET: 'k'.repeat(32),
 };
 
 describe('validateEnv', () => {
@@ -23,12 +23,12 @@ describe('validateEnv', () => {
     );
   });
 
-  it('falha com chave de administração curta', () => {
-    expect(() => validateEnv({ ...valid, ADMIN_API_KEY: 'curta' })).toThrow(/ADMIN_API_KEY/);
+  it('falha com segredo do JWT curto', () => {
+    expect(() => validateEnv({ ...valid, JWT_SECRET: 'curta' })).toThrow(/JWT_SECRET/);
   });
 
-  it('recusa subir com a chave de exemplo do .env.example', () => {
-    expect(() => validateEnv({ ...valid, ADMIN_API_KEY: ADMIN_API_KEY_PLACEHOLDER })).toThrow(
+  it('recusa subir com o segredo de exemplo do .env.example', () => {
+    expect(() => validateEnv({ ...valid, JWT_SECRET: JWT_SECRET_PLACEHOLDER })).toThrow(
       /troque o valor de exemplo/,
     );
   });

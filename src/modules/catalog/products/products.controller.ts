@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 import { RequirePermissions } from '../../../shared/auth/require-permissions.decorator';
-import { IdParamDto } from '../categories/dto/category.dto';
+import { IdParamDto } from '../../../shared/http/params';
 import {
   AddVariantDto,
   AdminListProductsQueryDto,

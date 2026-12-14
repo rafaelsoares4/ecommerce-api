@@ -1,14 +1,16 @@
 import request from 'supertest';
 import { PrismaService } from '../src/shared/database/prisma.service';
-import { ADMIN_KEY, startTestApp, type TestApp } from './support/test-app';
+import { startTestApp, type TestApp } from './support/test-app';
 
 describe('Catálogo (e2e, Postgres real)', () => {
   let ctx: TestApp;
   const http = () => request(ctx.app.getHttpServer());
   const admin = {
-    get: (url: string) => http().get(url).set('x-api-key', ADMIN_KEY),
-    post: (url: string, body?: object) => http().post(url).set('x-api-key', ADMIN_KEY).send(body),
-    patch: (url: string, body: object) => http().patch(url).set('x-api-key', ADMIN_KEY).send(body),
+    get: (url: string) => http().get(url).auth(ctx.adminToken, { type: 'bearer' }),
+    post: (url: string, body?: object) =>
+      http().post(url).auth(ctx.adminToken, { type: 'bearer' }).send(body),
+    patch: (url: string, body: object) =>
+      http().patch(url).auth(ctx.adminToken, { type: 'bearer' }).send(body),
   };
 
   let roupas: { id: string };
@@ -47,8 +49,25 @@ describe('Catálogo (e2e, Postgres real)', () => {
       expect(res.body.message).toBe('Autenticação necessária');
     });
 
-    it('401 com a chave errada', async () => {
-      await http().get('/admin/products').set('x-api-key', 'errada').expect(401);
+    it('401 com token inválido, mesmo numa rota pública', async () => {
+      await http().get('/admin/products').auth('nao-e-um-jwt', { type: 'bearer' }).expect(401);
+      await http().get('/products').auth('nao-e-um-jwt', { type: 'bearer' }).expect(401);
+    });
+
+    it('403 para cliente logado sem a permissão catalog:write', async () => {
+      const { accessToken } = (
+        await http()
+          .post('/auth/register')
+          .send({ email: 'cliente-rbac@e2e.test', password: 'senha-cliente', name: 'Cliente' })
+          .expect(201)
+      ).body;
+
+      const res = await http()
+        .post('/admin/categories')
+        .auth(accessToken, { type: 'bearer' })
+        .send({ name: 'X' })
+        .expect(403);
+      expect(res.body.message).toBe('Permissão necessária: catalog:write');
     });
 
     it('as rotas da vitrine continuam públicas', async () => {

@@ -2,8 +2,10 @@ import { Global, Inject, Injectable, Logger, Module, OnModuleDestroy } from '@ne
 import { ConfigService } from '@nestjs/config';
 import Redis from 'ioredis';
 import type { Env } from '../config/env';
+import { RateLimiter } from './rate-limiter';
+import { REDIS } from './redis.token';
 
-export const REDIS = Symbol('REDIS');
+export { REDIS } from './redis.token';
 
 @Injectable()
 class RedisShutdown implements OnModuleDestroy {
@@ -28,7 +30,11 @@ class RedisShutdown implements OnModuleDestroy {
       inject: [ConfigService],
       useFactory: (config: ConfigService<Env, true>) => {
         const logger = new Logger('Redis');
-        const client = new Redis(config.get('REDIS_URL', { infer: true }));
+        const client = new Redis(config.get('REDIS_URL', { infer: true }), {
+          // Vale também para comandos na fila offline: com o Redis fora do ar, o comando falha
+          // em 1 s em vez de esperar a reconexão (o rate limit do login falha fechado).
+          commandTimeout: 1_000,
+        });
         // Sem listener, o ioredis imprime "Unhandled error event" a cada tentativa de reconexão.
         client.on('error', (error: NodeJS.ErrnoException) =>
           logger.warn(`Redis indisponível: ${error.code ?? error.message}`),
@@ -37,7 +43,8 @@ class RedisShutdown implements OnModuleDestroy {
       },
     },
     RedisShutdown,
+    RateLimiter,
   ],
-  exports: [REDIS],
+  exports: [REDIS, RateLimiter],
 })
 export class RedisModule {}

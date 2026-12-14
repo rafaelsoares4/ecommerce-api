@@ -11,9 +11,11 @@ API de e-commerce em TypeScript: monólito modular com NestJS, Fastify, Prisma, 
 
 ```bash
 npm install            # também gera o cliente do Prisma
-cp .env.example .env   # e troque a ADMIN_API_KEY: openssl rand -hex 32
+cp .env.example .env   # e troque o JWT_SECRET: openssl rand -hex 32
 npm run db:up          # Postgres na porta 5433 e Redis na 6380
 npx prisma migrate deploy
+read -s ADMIN_PASSWORD && export ADMIN_PASSWORD   # a senha não fica no histórico do shell
+ADMIN_EMAIL=voce@exemplo.com npm run admin:create
 npm run start:dev
 ```
 
@@ -27,6 +29,14 @@ curl http://localhost:3333/health
 | Rota | Acesso | O que faz |
 |---|---|---|
 | `GET /health` | público | Estado do Postgres e do Redis |
+| `POST /auth/register` | público | Cadastro de cliente; devolve os tokens (201) |
+| `POST /auth/login` | público | Email e senha → access token (15 min) e refresh token |
+| `POST /auth/refresh` | público | Troca o refresh token por um par novo |
+| `POST /auth/logout` | público | Encerra a sessão do refresh token (204) |
+| `GET/PATCH /me` | login | Conta e perfil (nome, telefone, CPF) |
+| `GET/POST /me/addresses`, `PATCH/DELETE /me/addresses/:id` | login | Endereços do cliente (até 10, um padrão) |
+| `GET /admin/customers?cursor=&limit=`, `GET /admin/customers/:id` | `customers:read` | Clientes (a lista sem CPF e telefone) |
+| `PATCH /admin/customers/:id/status` | `customers:write` | Ativa ou desativa (desativar encerra as sessões) |
 | `GET /categories` | público | Árvore de categorias |
 | `GET /products?category=&cursor=&limit=` | público | Vitrine: produtos publicados, com o menor preço |
 | `GET /products/:slug` | público | Produto com opções e variantes à venda |
@@ -36,7 +46,13 @@ curl http://localhost:3333/health
 | `POST /admin/products/:id/variants` | `catalog:write` | Nova variante (aceita valor novo de opção existente) |
 | `PATCH /admin/variants/:id`, `POST /admin/variants/:id/{archive,restore}` | `catalog:write` | Preço e status da variante |
 
-As rotas `/admin` exigem, por enquanto, o header `x-api-key` com a `ADMIN_API_KEY` do `.env` (ver [ARCHITECTURE.md](ARCHITECTURE.md#autorização-rbac-por-permissões)).
+As rotas com login ou permissão exigem `Authorization: Bearer <accessToken>`. O papel admin tem todas as permissões; o cliente, só as rotas de login (ver [ARCHITECTURE.md](ARCHITECTURE.md#autorização-rbac-por-permissões)).
+
+```bash
+TOKEN=$(curl -s localhost:3333/auth/login -H 'content-type: application/json' \
+  -d '{"email":"voce@exemplo.com","password":"uma-senha-longa"}' | jq -r .accessToken)
+curl localhost:3333/admin/customers -H "authorization: Bearer $TOKEN"
+```
 
 ## CI
 
@@ -58,6 +74,7 @@ Cada PR e cada push na `main` rodam o `.github/workflows/ci.yml`: typecheck, lin
 | `npm run test:e2e` | Testes e2e com Postgres e Redis reais (Testcontainers, precisa do Docker) |
 | `npm run db:up` / `npm run db:down` | Sobe e derruba o Postgres e o Redis do `docker-compose.yml` |
 | `npm run prisma:migrate` | Cria e aplica uma migração a partir do `prisma/schema.prisma` |
+| `npm run admin:create` | Cria um admin com `ADMIN_EMAIL` e `ADMIN_PASSWORD` do ambiente |
 
 ### Testcontainers com Colima
 

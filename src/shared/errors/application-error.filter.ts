@@ -1,8 +1,17 @@
 import { ArgumentsHost, Catch, ExceptionFilter, HttpStatus } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
-import { ApplicationError, ConflictError, DomainError, NotFoundError } from './application-errors';
+import {
+  ApplicationError,
+  ConflictError,
+  DomainError,
+  NotFoundError,
+  TooManyRequestsError,
+  UnauthorizedError,
+} from './application-errors';
 
 const STATUS: ReadonlyArray<[new (...args: never[]) => ApplicationError, HttpStatus, string]> = [
+  [UnauthorizedError, HttpStatus.UNAUTHORIZED, 'Unauthorized'],
+  [TooManyRequestsError, HttpStatus.TOO_MANY_REQUESTS, 'Too Many Requests'],
   [NotFoundError, HttpStatus.NOT_FOUND, 'Not Found'],
   [ConflictError, HttpStatus.CONFLICT, 'Conflict'],
   [DomainError, HttpStatus.UNPROCESSABLE_ENTITY, 'Unprocessable Entity'],
@@ -16,10 +25,10 @@ export class ApplicationErrorFilter implements ExceptionFilter<ApplicationError>
       HttpStatus.UNPROCESSABLE_ENTITY,
       'Unprocessable Entity',
     ];
-    void host
-      .switchToHttp()
-      .getResponse<FastifyReply>()
-      .status(status)
-      .send({ statusCode: status, error: label, message: error.message });
+    const reply = host.switchToHttp().getResponse<FastifyReply>();
+    if (error instanceof TooManyRequestsError) {
+      void reply.header('Retry-After', String(error.retryAfterSeconds));
+    }
+    void reply.status(status).send({ statusCode: status, error: label, message: error.message });
   }
 }

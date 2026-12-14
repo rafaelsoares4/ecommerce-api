@@ -11,10 +11,14 @@ Referência: OWASP API Security Top 10 (2023), aplicado a este projeto. Para rev
   - Rate limit de login por email e por IP.
   - JWT: algoritmo fixado na verificação (`algorithms: ['HS256']`), `exp` curto, `iss` e `aud` exigidos e conferidos, segredo aleatório do env com ≥ 32 bytes (256 bits). Aceitar `alg` do token ou `none` é P1. Nada sensível no payload (é legível).
   - Refresh token opaco com ≥ 128 bits de CSPRNG, guardado só como **hash** (SHA-256) e comparado em tempo constante, com rotação e detecção de reuso; logout revoga no servidor; troca de senha ou email revoga todos.
-  - Comparação de segredos com `timingSafeEqual` sobre digests de mesmo tamanho.
+  - Comparação de segredos com `timingSafeEqual` sobre digests de mesmo tamanho. Exceção: o refresh token é buscado pelo hash numa coluna única, e quem não sabe o token não controla o hash; a busca no banco não vaza o token.
+  - `exp` obrigatório no schema das claims: o jsonwebtoken não recusa token sem `exp` ([sources/auth-libs.md](sources/auth-libs.md)).
+  - Rate limit falha **fechado**: Redis fora do ar derruba o login (erro), não libera tentativas sem limite. Os limites têm teste e2e.
 - [ ] **Propriedades (API3)**: resposta não traz campo sensível (`passwordHash`, tokens, dados de outro usuário); entrada não aceita campo protegido (`role`, `status`, preço calculado). Ver views e DTOs.
 - [ ] **Função (API5)**: rotas `admin/*` com `@RequirePermissions`; nenhuma rota que muda dado fica pública por esquecimento.
 - [ ] Desativar usuário ou trocar senha invalida os refresh tokens dele.
+- [ ] Criação de admin não tem rota HTTP: só o script `npm run admin:create`. Uma rota que cria usuário com `role` vindo da entrada é P1.
+- [ ] Dados pessoais (CPF, telefone, endereço) só aparecem para o próprio cliente e no detalhe do admin; listas e logs não os trazem.
 
 Fontes e detalhes: [sources/security-owasp.md](sources/security-owasp.md).
 

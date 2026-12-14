@@ -8,6 +8,12 @@ on:
 permissions:
   contents: read
 
+# Em 14/12 o npm ci travou depois de imprimir toda a saída (audit e fund já concluídos), em 2
+# de 8 jobs, sem causa no log. O timeout do passo faz uma recaída falhar em 4 min, não em 10 ou
+# 15. --no-audit/--no-fund só tiram ruído (o audit nunca foi gate: o npm audit roda antes do
+# commit). Com --loglevel=verbose, se aparecer "verbose exit 0" e o passo seguir vivo, o
+# travamento é no flush da saída ou no runtime, não no npm.
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -24,7 +30,8 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-      - run: npm ci
+      - run: npm ci --no-audit --no-fund --loglevel=verbose
+        timeout-minutes: 4
       - run: npm run typecheck
       - run: npm run lint
       - run: npx prettier --check "{src,test}/**/*.ts"
@@ -40,6 +47,7 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-      - run: npm ci
+      - run: npm ci --no-audit --no-fund --loglevel=verbose
+        timeout-minutes: 4
       # O runner do GitHub já tem Docker: o Testcontainers sobe os containers sem configuração.
       - run: npm run test:e2e

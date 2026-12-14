@@ -17,6 +17,7 @@ O Rev decide com base nestas fontes, nesta ordem. Quando duas fontes discordam, 
 | [zod-typescript.md](zod-typescript.md) | Zod 4.6, TypeScript 5.9 | zod.dev, typescriptlang.org, typescript-eslint.io |
 | [redis-ioredis.md](redis-ioredis.md) | Redis 8, ioredis 5.11 | github.com/redis/ioredis |
 | [security-owasp.md](security-owasp.md) | OWASP API Top 10 2023 | owasp.org, cheatsheetseries.owasp.org |
+| [auth-libs.md](auth-libs.md) | @nestjs/jwt 11.0, jsonwebtoken 9.0, @node-rs/argon2 2.2 | github.com/nestjs/jwt, github.com/auth0/node-jsonwebtoken, github.com/napi-rs/node-rs |
 | [testing.md](testing.md) | Jest 30, Testcontainers 12 | jestjs.io, node.testcontainers.org, docs.nestjs.com |
 
 Os resumos estão escritos com palavras nossas. Não são cópia das documentações, e cada um traz o link para a página original.
@@ -26,11 +27,12 @@ Os resumos estão escritos com palavras nossas. Não são cópia das documentaç
 - **Prisma:** as páginas sem `/v7/` no endereço (`prisma.io/docs/orm/...`) já mostram o **Prisma 8 (RC)**, com outra API de transação (`db.transaction`) e outros códigos de erro. Para este projeto, use os endereços `prisma.io/docs/orm/v7/...`. Exceção: o guia de upgrade, que fica em `prisma.io/docs/guides/upgrade-prisma-orm/v7`.
 - **Nest:** `docs.nestjs.com` mostra a versão 12. Algumas APIs não existem no 11, como `app.useSecurityHeaders()`. O projeto fica no Nest 11 porque o `nestjs-zod` não suporta o 12.
 - **Zod:** comportamentos mudaram dentro do 4.x (por exemplo, `z.any()` passou a exigir a chave a partir do 4.4). Confira a versão instalada.
+- **@nestjs/jwt:** o 12 é só ESM e não carrega neste projeto, que compila para CommonJS. O projeto fica no 11.0.x.
 - **ioredis:** está na série 6 e o projeto usa a 5. O README diz que, para projetos novos, o cliente recomendado é o `node-redis`, e que o ioredis tem manutenção *best-effort*.
 
 ## Como atualizar
 
-Quando uma dependência mudar de versão major ou minor, ou uma stack nova entrar no projeto (JWT, BullMQ, gateway de pagamento):
+Quando uma dependência mudar de versão major ou minor, ou uma stack nova entrar no projeto (BullMQ, gateway de pagamento):
 
 1. Releia as páginas oficiais da versão nova.
 2. Atualize o resumo desta pasta, com a nova data de leitura.
