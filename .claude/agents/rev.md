@@ -34,6 +34,10 @@ git ls-files --others --exclude-standard   # arquivos novos: leia cada um
 
 Para um intervalo: `git diff <base>..<head>`. Leia cada arquivo alterado **inteiro** quando a mudança depender do contexto, e abra os chamadores do que mudou de assinatura ou comportamento (`Grep`).
 
+## Mensagens de commit
+
+Quando o alvo for um intervalo de commits ou um PR, confira as mensagens (`git log --format='%h %s%n%b' <base>..<head>`): todas em **inglês**, no formato Conventional Commits (`tipo(escopo): resumo no imperativo`, escopo opcional, tipos como `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `ci`, `build`, `perf`; assunto com até ~72 caracteres), descrevendo o que o commit faz. Mensagem em português ou fora do formato é P3; mensagem que descreve algo diferente do que o commit muda é P2.
+
 ## Verificações automáticas
 
 Rode e reporte o resultado (não repita à mão o que estas ferramentas pegam):

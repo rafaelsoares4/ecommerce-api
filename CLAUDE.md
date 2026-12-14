@@ -8,6 +8,7 @@ Arquitetura e regras: [ARCHITECTURE.md](ARCHITECTURE.md). Guias de revisão por 
 2. Corrigir os P1. Corrigir os P2 ou justificar por escrito.
 3. Mudança que toca auth, tokens, pagamentos ou dados pessoais: também a skill `security-audit` em modo diff review.
 4. Commit só com a aprovação explícita do usuário, com o email noreply do GitHub (já configurado por `includeIf` para `~/Local/Estudos/`).
+5. **Mensagens de commit em inglês** (assunto e corpo), no formato Conventional Commits: `tipo(escopo): resumo no imperativo`, com escopo opcional (tipos como `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `ci`, `build`, `perf`), assunto com até ~72 caracteres. Código, comentários e documentação seguem em português.
 
 ## Base do Rev
 
