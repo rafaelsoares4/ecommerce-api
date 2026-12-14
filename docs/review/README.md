@@ -11,6 +11,7 @@ Base de conhecimento do **Rev**, o agente revisor (`.claude/agents/rev.md`). Tam
 | [zod-validation.md](zod-validation.md) | DTOs, `env.ts`, qualquer entrada externa. |
 | [redis.md](redis.md) | Cache, rate limit, locks, filas. |
 | [security.md](security.md) | Rotas, auth, tokens, segredos, entrada de usuário, dados pessoais. |
+| [ci.md](ci.md) | Workflows, `package.json` (scripts, engines, overrides), `.nvmrc`, ruleset da main. |
 | [testing.md](testing.md) | Sempre: toda feature tem teste, todo bug importante tem regressão. |
 
 ## Fontes de verdade
