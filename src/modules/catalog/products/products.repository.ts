@@ -167,8 +167,29 @@ export class ProductsQueries {
     });
   }
 
+  /**
+   * Opções do produto com os valores, na ordem de exibição. Dentro de uma transação, use esta
+   * leitura e não o findById: o Prisma 7 dispara em paralelo as relações irmãs de um include
+   * (categoria, opções, variantes) na mesma conexão, e o pg avisa que isso deixa de funcionar
+   * no pg 9. Aqui cada nível tem uma relação só.
+   */
+  findOptions(productId: string): Promise<OptionRecord[]> {
+    return this.db.productOption.findMany({
+      where: { productId },
+      orderBy: { position: 'asc' },
+      select: {
+        id: true,
+        name: true,
+        values: { orderBy: { position: 'asc' }, select: { id: true, value: true } },
+      },
+    });
+  }
+
   /** Nova variante de um produto existente; valores novos de opções existentes são criados. */
-  async addVariant(product: ProductRecord, variant: VariantInput): Promise<void> {
+  async addVariant(
+    product: { id: string; options: OptionRecord[] },
+    variant: VariantInput,
+  ): Promise<void> {
     const options = [];
     for (const option of product.options) {
       const chosen = variant.options[option.name];

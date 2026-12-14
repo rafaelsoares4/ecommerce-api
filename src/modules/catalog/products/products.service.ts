@@ -141,8 +141,7 @@ export class ProductsService {
         if (locked.status === 'ARCHIVED') {
           throw new DomainError('Restaure o produto antes de adicionar variantes');
         }
-        // A linha está travada acima, então o produto existe.
-        const product = (await tx.findById(productId)) as ProductRecord;
+        const product = { id: productId, options: await tx.findOptions(productId) };
         const variant = {
           ...input,
           options: canonicalSelection(
