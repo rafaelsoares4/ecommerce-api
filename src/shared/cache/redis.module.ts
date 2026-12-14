@@ -34,6 +34,10 @@ class RedisShutdown implements OnModuleDestroy {
           // Vale também para comandos na fila offline: com o Redis fora do ar, o comando falha
           // em 1 s em vez de esperar a reconexão (o rate limit do login falha fechado).
           commandTimeout: 1_000,
+          // Com o Redis fora do ar, o disconnect() do desligamento espera o socket fechar e só o
+          // destrói depois deste prazo (padrão 2 s), segurando o processo. Meio segundo basta: com
+          // o Redis no ar o desligamento usa o quit(), que não passa por aqui.
+          disconnectTimeout: 500,
         });
         // Sem listener, o ioredis imprime "Unhandled error event" a cada tentativa de reconexão.
         client.on('error', (error: NodeJS.ErrnoException) =>

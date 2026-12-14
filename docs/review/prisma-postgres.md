@@ -43,7 +43,7 @@ Setup: generator `prisma-client` com saída em `src/generated/prisma` (fora do g
 Detalhes e fontes: [sources/prisma.md](sources/prisma.md), [sources/postgres.md](sources/postgres.md).
 
 - [ ] Transação interativa tem `timeout` padrão de **5 s** e `maxWait` de **2 s**; operação longa precisa de valor explícito (ou não deveria estar numa transação).
-- [ ] `Promise.all` dentro da transação roda em série (uma conexão só): não é otimização.
+- [ ] `Promise.all` dentro da transação roda em série (uma conexão só): não é otimização, e o `pg` 8.23 avisa que consultas simultâneas no mesmo cliente deixam de funcionar no `pg` 9. O mesmo vale para um `include` com duas ou mais relações irmãs, que o Prisma busca em paralelo: dentro da transação, ler só o necessário, uma relação por nível ([sources/prisma.md](sources/prisma.md)). O `test:e2e` roda com `--throw-deprecation`: um aviso desses vira erro e derruba o teste. Possível lacuna, não confirmada: escrita aninhada abre transação interna e pode cair no mesmo caso.
 
 - [ ] Gravação em mais de uma tabela que precisa ser tudo-ou-nada usa `$transaction(async (tx) => ...)`, e **todas** as chamadas dentro usam `tx`, não o cliente global (erro clássico: P1).
 - [ ] Dentro da transação: nada de chamada HTTP, fila ou espera longa (segura conexão e locks).

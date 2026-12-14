@@ -72,3 +72,7 @@ O formato de `meta` com driver adapter não está documentado. Neste projeto, o 
 
 **Regras escritas à mão na migração** (conferido no 7.10.1, 14/12/2026)
 - O `migrate diff`/`migrate dev` não remove um índice único parcial nem um CHECK criados à mão: `prisma migrate diff --from-migrations prisma/migrations --to-schema prisma/schema.prisma` dá migração vazia. Mesmo assim, cada regra dessas leva um comentário `///` no schema apontando a migração.
+
+**`include` com relações irmãs dentro de transação** (conferido no 7.10.1, 14/12/2026, no código do runtime: `query-interpreter.ts`, nó `join`)
+- O Prisma busca em paralelo (`Promise.all`) as relações irmãs de um `include` (ex.: `category`, `options` e `variants` no mesmo nível). Fora de transação cada busca pega uma conexão do pool. Dentro de `$transaction` todas vão para a mesma conexão, e o `pg` 8.23 avisa `Calling client.query() when the client is already executing a query`, que vira erro no `pg` 9.
+- Dentro de transação, ler só o que a regra precisa, com uma relação por nível, e fazer a leitura completa depois do commit.

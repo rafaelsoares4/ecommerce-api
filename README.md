@@ -4,7 +4,7 @@ API de e-commerce em TypeScript: monólito modular com NestJS, Fastify, Prisma, 
 
 ## Requisitos
 
-- Node.js 24 (`.nvmrc`)
+- Node.js 24.22.3 (`.nvmrc`; com o nvm, `nvm use`), a mesma versão do CI
 - Docker (Docker Desktop, Colima ou outro runtime compatível)
 
 ## Primeiros passos
