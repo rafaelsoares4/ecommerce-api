@@ -23,7 +23,7 @@ Detalhes e fontes: [sources/zod-typescript.md](sources/zod-typescript.md).
 ## Env
 
 - Toda variável nova entra em `src/shared/config/env.ts` (schema Zod) **e** no `.env.example`, com teste em `env.spec.ts` se tiver regra.
-- Segredos: tamanho mínimo e recusa de valores de exemplo (ver `ADMIN_API_KEY_PLACEHOLDER`).
+- Segredos: tamanho mínimo e recusa de valores de exemplo (ver `JWT_SECRET_PLACEHOLDER`).
 - Números e booleanos do ambiente com `z.coerce`/`z.stringbool()`.
 
 ## Tipos

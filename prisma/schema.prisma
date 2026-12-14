@@ -116,3 +116,91 @@ model VariantOptionValue {
   @@index([optionValueId])
   @@map("variant_option_values")
 }
+
+// ---------------------------------------------------------------------------
+// Identidade e clientes
+// Dono de `users` e `refresh_tokens`: módulo auth. Dono de `customer_profiles` e `addresses`:
+// módulo customers. A única escrita fora do dono é o cadastro, que cria o usuário e o perfil
+// numa escrita aninhada (atômica) do auth.
+// ---------------------------------------------------------------------------
+
+enum UserRole {
+  ADMIN
+  CUSTOMER
+}
+
+enum UserStatus {
+  ACTIVE
+  DISABLED
+}
+
+model User {
+  id            String           @id @default(uuid(7)) @db.Uuid
+  /// Gravado já normalizado (trim + minúsculas): o @unique vale sem diferenciar maiúsculas.
+  /// CHECK na migração 20261214021139_identity.
+  email         String           @unique
+  /// argon2id em formato PHC (algoritmo e parâmetros dentro do próprio hash).
+  passwordHash  String           @map("password_hash")
+  role          UserRole
+  status        UserStatus       @default(ACTIVE)
+  profile       CustomerProfile?
+  addresses     Address[]
+  refreshTokens RefreshToken[]
+  createdAt     DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([role, id])
+  @@map("users")
+}
+
+/// Refresh token opaco: só o SHA-256 fica no banco. Cada uso gera outro na mesma família;
+/// um token já usado que aparece de novo revoga a família inteira (reuso = roubo provável).
+model RefreshToken {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  user      User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+  familyId  String    @map("family_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([userId])
+  @@index([familyId])
+  @@map("refresh_tokens")
+}
+
+model CustomerProfile {
+  userId    String   @id @map("user_id") @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  name      String
+  phone     String?
+  /// CPF só com dígitos; exigido mais tarde no checkout (PIX e boleto).
+  document  String?  @unique
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("customer_profiles")
+}
+
+/// Endereço de entrega. Pode ser apagado: o pedido guarda uma cópia do endereço usado.
+model Address {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  user       User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  recipient  String
+  zipCode    String   @map("zip_code")
+  street     String
+  number     String
+  complement String?
+  district   String
+  city       String
+  state      String   @db.Char(2)
+  /// No máximo um por cliente: índice único parcial na migração 20261214021139_identity.
+  isDefault  Boolean  @default(false) @map("is_default")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([userId])
+  @@map("addresses")
+}

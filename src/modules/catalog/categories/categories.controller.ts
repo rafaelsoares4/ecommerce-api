@@ -1,7 +1,8 @@
 import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
 import { RequirePermissions } from '../../../shared/auth/require-permissions.decorator';
 import { CategoriesService } from './categories.service';
-import { CreateCategoryDto, IdParamDto, UpdateCategoryDto } from './dto/category.dto';
+import { IdParamDto } from '../../../shared/http/params';
+import { CreateCategoryDto, UpdateCategoryDto } from './dto/category.dto';
 
 @Controller('categories')
 export class CategoriesController {

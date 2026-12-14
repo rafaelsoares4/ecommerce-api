@@ -2,12 +2,18 @@ import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fa
 import { Test } from '@nestjs/testing';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { RedisContainer, type StartedRedisContainer } from '@testcontainers/redis';
+import type Redis from 'ioredis';
 import { execFileSync } from 'node:child_process';
 
-export const ADMIN_KEY = 'e2e-admin-key-'.padEnd(48, 'x');
+export const ADMIN_EMAIL = 'admin@e2e.test';
+export const ADMIN_PASSWORD = 'senha-do-admin-e2e';
 
 export interface TestApp {
   app: NestFastifyApplication;
+  /** Access token de um admin criado pelo AuthService (como faz o `npm run admin:create`). */
+  adminToken: string;
+  /** Apaga os contadores de rate limit, para um teste não esgotar o limite do seguinte. */
+  resetRateLimits(): Promise<void>;
   postgres: StartedPostgreSqlContainer;
   redis: StartedRedisContainer;
   /** Derruba o Redis no meio do teste (o close() não tenta derrubar de novo). */
@@ -23,21 +29,37 @@ export async function startTestApp(): Promise<TestApp> {
   ]);
   process.env.DATABASE_URL = postgres.getConnectionUri();
   process.env.REDIS_URL = redis.getConnectionUrl();
-  process.env.ADMIN_API_KEY = ADMIN_KEY;
+  process.env.JWT_SECRET = 'e2e-jwt-secret-'.padEnd(64, 'x');
 
   execFileSync('npx', ['prisma', 'migrate', 'deploy'], { env: process.env, stdio: 'pipe' });
 
   // Importado só agora: o ConfigModule.forRoot lê o ambiente quando o módulo é carregado,
   // e as URLs dos containers só existem depois que eles sobem.
   const { AppModule } = await import('../../src/app.module.js');
+  const { AuthService } = await import('../../src/modules/auth/auth.service.js');
+  const { REDIS } = await import('../../src/shared/cache/redis.token.js');
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
   const app = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
   await app.init();
   await app.getHttpAdapter().getInstance().ready();
 
+  await app.get(AuthService).createAdmin(ADMIN_EMAIL, ADMIN_PASSWORD);
+  const login = await app.inject({
+    method: 'POST',
+    url: '/auth/login',
+    payload: { email: ADMIN_EMAIL, password: ADMIN_PASSWORD },
+  });
+  const adminToken = login.json<{ accessToken: string }>().accessToken;
+
+  const redisClient = app.get<Redis>(REDIS);
   let redisStopped = false;
   return {
     app,
+    adminToken,
+    async resetRateLimits() {
+      const keys = await redisClient.keys('ratelimit:*');
+      if (keys.length) await redisClient.del(...keys);
+    },
     postgres,
     redis,
     async stopRedis() {

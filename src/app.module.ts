@@ -1,7 +1,9 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_FILTER, APP_PIPE } from '@nestjs/core';
+import { AuthModule } from './modules/auth/auth.module';
 import { CatalogModule } from './modules/catalog/catalog.module';
+import { CustomersModule } from './modules/customers/customers.module';
 import { HealthModule } from './modules/health/health.module';
 import { AuthzModule } from './shared/auth/auth.module';
 import { RedisModule } from './shared/cache/redis.module';
@@ -17,6 +19,8 @@ import { AppValidationPipe } from './shared/http/validation';
     RedisModule,
     AuthzModule,
     HealthModule,
+    AuthModule,
+    CustomersModule,
     CatalogModule,
   ],
   providers: [

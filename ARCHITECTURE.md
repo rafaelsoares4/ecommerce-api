@@ -19,14 +19,15 @@ Monólito modular em NestJS. O sistema é um processo só, dividido em módulos 
 src/
   modules/
     catalog/      # categorias, produtos, variantes → camadas (regras puras em catalog-rules.ts)
-    customers/    # clientes, endereços             → camadas
-    auth/         # login, tokens                   → camadas
+    customers/    # perfil, endereços, gestão       → camadas
+    auth/         # contas, senhas, sessões         → camadas
     cart/         # carrinho                        → camadas
     inventory/    # estoque e reservas              → hexagonal
     orders/       # checkout e ciclo do pedido      → hexagonal
     payments/     # gateway, webhooks               → hexagonal
     health/       # GET /health
-  shared/         # config, banco, Redis, Money, erros, eventos
+  shared/         # config, banco, Redis (e rate limit), auth (guards, JWT), erros, http
+  cli/            # scripts de operação (criar admin)
   generated/      # cliente do Prisma (gerado, fora do git)
 ```
 
@@ -62,7 +63,8 @@ Um módulo novo escolhe um dos dois e segue o modelo por inteiro. Nada de padrã
 
 ## Regras
 
-1. **Fronteira entre módulos.** Um módulo só usa outro pelo que esse outro exporta no seu `*.module.ts` (um service ou uma porta), ou por eventos. Nunca importa repositório, entidade ou arquivo interno de outro módulo.
+1. **Fronteira entre módulos.** Um módulo só usa outro pelo que esse outro exporta no seu `*.module.ts` (um service ou uma porta), ou por eventos. Nunca importa repositório, entidade ou arquivo interno de outro módulo. O que dois módulos usam (ex.: `IdParamDto`) mora em `shared/`.
+   - **Dono das tabelas.** Cada tabela tem um módulo dono, o único que grava nela. Outro módulo pode **ler** pela relação do Prisma (ex.: customers lê `users` para exibir o email), mas muda os dados só pelo service exportado do dono (ex.: desativar a conta é `AuthService.setUserStatus`). Exceção registrada: o cadastro cria `users` e `customer_profiles` numa escrita aninhada do auth, para ser atômico.
 2. **Domínio isolado.** `domain/` não importa `@nestjs/*`, Prisma nem nada de `infra/`. Os tipos gerados pelo Prisma ficam na infraestrutura; repositórios convertem com mappers.
 3. **Casos de uso dependem de portas.** `application/` declara interfaces (`OrderRepository`, `PaymentGateway`, `UnitOfWork`); `infra/` as implementa; o `*.module.ts` liga uma à outra.
 4. **Transações.** Um caso de uso que grava em mais de um agregado usa a porta `UnitOfWork`, implementada sobre `prisma.$transaction`.
@@ -75,10 +77,23 @@ As rotas exigem **permissões**, nunca papéis: `@RequirePermissions('catalog:wr
 
 Dois guards globais, nesta ordem:
 
-1. **Autenticação** identifica quem pediu e preenche `request.principal`. Hoje é o `ApiKeyAuthGuard`, **provisório**: o header `x-api-key` com a `ADMIN_API_KEY` dá as permissões do papel `admin`. Quando o módulo de auth existir, ele dá lugar a um guard que lê o usuário do JWT, sem mudar nenhuma rota.
-2. **Autorização** (`PermissionsGuard`) confere as permissões contra as da rota: 401 para quem não se identificou, 403 para quem não tem a permissão. Rota sem `@RequirePermissions` é pública. Credencial **inválida** é recusada com 401 em qualquer rota, inclusive nas públicas: quem manda uma chave errada é avisado em vez de seguir como anônimo.
+1. **Autenticação** (`JwtAuthGuard`) lê o `Authorization: Bearer <access token>` e preenche `request.principal` com o usuário, o papel e as permissões do papel. As permissões são calculadas no servidor a cada requisição, não vêm no token.
+2. **Autorização** (`PermissionsGuard`) confere as permissões contra as da rota: 401 para quem não se identificou, 403 para quem não tem a permissão. Rota com `@Authenticated()` só exige login (as rotas `/me`). Rota sem nenhum dos dois é pública. Token **inválido ou expirado** é recusado com 401 em qualquer rota, inclusive nas públicas: o cliente sabe que precisa renovar em vez de seguir como anônimo. Exceção: as rotas `/auth` (`@IgnoreAccessToken()`) nem leem o header, para um token vencido não impedir a renovação.
+
+O dono de um recurso sai sempre do `@CurrentPrincipal()`, nunca do corpo ou da query.
 
 O RBAC não cobre **autorização por recurso** (um cliente ver só os próprios pedidos): isso é conferido no caso de uso, respondendo 404 quando o recurso não é de quem pediu.
+
+## Identidade (auth e customers)
+
+- **Contas** (`users`, do módulo auth): email normalizado (trim + minúsculas, com CHECK no banco), senha em **argon2id** (m=19 MiB, t=2, p=1), papel `ADMIN` ou `CUSTOMER`, status `ACTIVE` ou `DISABLED`. Admin só é criado pelo script `npm run admin:create`, nunca por HTTP.
+- **Access token**: JWT HS256 de 15 min com `sub`, `role`, `typ: 'access'`, `iss`, `aud` e `exp`; a verificação fixa o algoritmo. Não é revogado: expira.
+- **Refresh token**: opaco, 256 bits, guardado só o SHA-256, vale 30 dias desde o login. Cada uso troca por um novo (rotação, `UPDATE` condicional); usar um token já trocado revoga a **família** (a sessão daquele login), o que derruba quem roubou e quem perdeu. Logout revoga a família; desativar a conta revoga todas.
+- **Login**: mesma resposta (401) para email inexistente, senha errada e conta desativada, e o hash roda mesmo sem usuário. Rate limit no Redis (janela fixa, falha fechado): 20 tentativas por IP e 5 por email em 15 min (o login certo zera só o contador do email); 10 cadastros por IP por hora. Passou do limite: 429 com `Retry-After`.
+- **Limites por IP e deploy**: valem porque a API recebe a conexão direto (Fastify sem `trustProxy`). Atrás de um proxy, todos os clientes dividiriam o IP dele: ligar `trustProxy` restrito aos saltos do proxy, nunca `true`. No IPv6, agrupar por /64 quando houver deploy real.
+- **Pendência**: `refresh_tokens` cresce a cada renovação e nada apaga as linhas expiradas ou revogadas; entra um job de limpeza quando o BullMQ chegar.
+- **Perfil e endereços** (`customer_profiles` e `addresses`, do módulo customers): CPF com dígitos verificadores, único, com no máximo 5 alterações por hora (o 409 de CPF repetido não pode virar oráculo de quem é cliente); até 10 endereços, no máximo um padrão (índice único parcial). As escritas de endereço travam o perfil (`FOR NO KEY UPDATE`) para o teto e o padrão valerem com pedidos simultâneos. Endereço de outro cliente responde 404.
+- **Gestão**: a lista do admin não traz CPF nem telefone (LGPD); o detalhe traz.
 
 ## Catálogo
 
@@ -109,6 +124,6 @@ Feature nova entra com teste. Bug em fluxo importante entra com um teste que rep
 
 ## Roteiro
 
-1. **Fase 1, núcleo:** este monólito, módulo a módulo (catálogo ✓ → clientes/auth → carrinho → estoque → pedidos → pagamentos simulados).
+1. **Fase 1, núcleo:** este monólito, módulo a módulo (catálogo ✓ → clientes/auth ✓ → carrinho → estoque → pedidos → pagamentos simulados).
 2. **Fase 2, primeiro serviço distribuído:** extrair pagamentos ou estoque para um serviço TypeScript separado, com RabbitMQ ou Kafka, outbox e saga.
 3. **Fase 3, operar em escala:** Kubernetes local, OpenTelemetry e teste de carga com k6.

@@ -15,5 +15,3 @@ export const UpdateCategorySchema = z
   .partial()
   .refine((v) => Object.keys(v).length > 0, 'informe ao menos um campo');
 export class UpdateCategoryDto extends createZodDto(UpdateCategorySchema) {}
-
-export class IdParamDto extends createZodDto(z.object({ id: z.uuid() })) {}

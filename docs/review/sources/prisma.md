@@ -69,3 +69,6 @@ O formato de `meta` com driver adapter não está documentado. Neste projeto, o 
 
 **Tipo de data**
 - O `DateTime` padrão no Postgres é `timestamp(3)`, **sem fuso**. Use `@db.Timestamptz(3)`.
+
+**Regras escritas à mão na migração** (conferido no 7.10.1, 14/12/2026)
+- O `migrate diff`/`migrate dev` não remove um índice único parcial nem um CHECK criados à mão: `prisma migrate diff --from-migrations prisma/migrations --to-schema prisma/schema.prisma` dá migração vazia. Mesmo assim, cada regra dessas leva um comentário `///` no schema apontando a migração.
