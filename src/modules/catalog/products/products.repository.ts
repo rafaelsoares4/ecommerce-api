@@ -13,7 +13,7 @@ import type {
   OptionRecord,
   Page,
   ProductRecord,
-  ProductSummary,
+  ProductSummaryWithVariants,
   VariantSnapshot,
 } from './products.types';
 
@@ -60,7 +60,7 @@ export class ProductsQueries {
   }
 
   /** Paginação por cursor sobre o id (UUID v7, ordenado pelo tempo): mais novos primeiro. */
-  async list(filter: ListFilter): Promise<Page<ProductSummary>> {
+  async list(filter: ListFilter): Promise<Page<ProductSummaryWithVariants>> {
     const rows = await this.db.product.findMany({
       where: {
         status: { in: filter.statuses },
@@ -82,7 +82,7 @@ export class ProductsQueries {
         slug: true,
         status: true,
         category: { select: { name: true, slug: true } },
-        variants: { where: { status: 'ACTIVE' }, select: { priceCents: true } },
+        variants: { where: { status: 'ACTIVE' }, select: { id: true, priceCents: true } },
       },
     });
 
@@ -92,6 +92,7 @@ export class ProductsQueries {
         ...product,
         priceFromCents:
           Money.min(variants.map((v) => Money.fromCents(v.priceCents)))?.cents ?? null,
+        activeVariantIds: variants.map((v) => v.id),
       })),
       nextCursor: rows.length > filter.limit ? page[page.length - 1].id : null,
     };

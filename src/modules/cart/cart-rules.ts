@@ -11,6 +11,12 @@ export interface CartItemRow {
   quantity: number;
 }
 
+/** Reserva de estoque no prazo, por variante (do módulo inventory). */
+export interface HeldStock {
+  quantity: number;
+  expiresAt: Date;
+}
+
 export interface CartItemView {
   variantId: string;
   sku: string;
@@ -23,6 +29,13 @@ export interface CartItemView {
   /** Preço atual do catálogo; null quando o item está indisponível. */
   unitPriceCents: number | null;
   lineTotalCents: number | null;
+  /**
+   * As unidades estão presas no estoque para este carrinho. Vira false quando a reserva vence
+   * (30 min sem mexer no carrinho); pôr a quantidade de novo renova, se ainda houver estoque.
+   */
+  reserved: boolean;
+  /** Até quando a reserva vale; null sem reserva. */
+  reservedUntil: Date | null;
 }
 
 export interface CartView {
@@ -33,6 +46,8 @@ export interface CartView {
   totalQuantity: number;
   /** Há itens indisponíveis: o cliente precisa removê-los antes de fechar o pedido. */
   hasUnavailableItems: boolean;
+  /** Há itens à venda sem reserva no prazo: o estoque deles não está garantido. */
+  hasUnreservedItems: boolean;
 }
 
 /**
@@ -42,6 +57,7 @@ export interface CartView {
 export function buildCartView(
   rows: CartItemRow[],
   variants: ReadonlyMap<string, VariantSnapshot>,
+  held: ReadonlyMap<string, HeldStock>,
 ): CartView {
   let subtotal = Money.zero();
   let totalQuantity = 0;
@@ -56,6 +72,8 @@ export function buildCartView(
       subtotal = subtotal.add(line);
       totalQuantity += row.quantity;
     }
+    const reservation = held.get(row.variantId);
+    const reserved = (reservation?.quantity ?? 0) >= row.quantity;
     return {
       variantId: variant.variantId,
       sku: variant.sku,
@@ -66,6 +84,8 @@ export function buildCartView(
       available: variant.purchasable,
       unitPriceCents: variant.purchasable ? variant.priceCents : null,
       lineTotalCents: line?.cents ?? null,
+      reserved,
+      reservedUntil: reserved ? (reservation?.expiresAt ?? null) : null,
     };
   });
   return {
@@ -73,6 +93,7 @@ export function buildCartView(
     subtotalCents: subtotal.cents,
     totalQuantity,
     hasUnavailableItems: items.some((item) => !item.available),
+    hasUnreservedItems: items.some((item) => item.available && !item.reserved),
   };
 }
 

@@ -100,6 +100,7 @@ model ProductVariant {
   optionsKey   String               @map("options_key")
   optionValues VariantOptionValue[]
   cartItems    CartItem[]
+  stock        InventoryLevel?
   createdAt    DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -148,6 +149,7 @@ model User {
   addresses     Address[]
   refreshTokens RefreshToken[]
   cart          Cart?
+  stockMoves    StockMovement[]
   createdAt     DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt     DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -236,4 +238,66 @@ model CartItem {
   @@id([userId, variantId])
   @@index([variantId])
   @@map("cart_items")
+}
+
+// ---- Estoque (módulo inventory) ------------------------------------------------------------
+
+enum StockMovementType {
+  RECEIPT
+  ADJUSTMENT
+}
+
+/// Saldo físico de uma variante. Variante sem linha tem estoque 0.
+/// Disponível = on_hand menos as reservas ainda no prazo (calculado na leitura).
+model InventoryLevel {
+  variantId    String             @id @map("variant_id") @db.Uuid
+  variant      ProductVariant     @relation(fields: [variantId], references: [id], onDelete: Restrict)
+  /// CHECK (on_hand >= 0) na migração do estoque.
+  onHand       Int                @map("on_hand")
+  movements    StockMovement[]
+  reservations StockReservation[]
+  createdAt    DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("inventory_levels")
+}
+
+/// Histórico só de inclusão de toda mudança no saldo físico, com autor e motivo.
+model StockMovement {
+  id          String            @id @default(uuid(7)) @db.Uuid
+  variantId   String            @map("variant_id") @db.Uuid
+  level       InventoryLevel    @relation(fields: [variantId], references: [variantId], onDelete: Restrict)
+  type        StockMovementType
+  /// CHECK: diferente de zero, e positivo numa entrada (RECEIPT).
+  delta       Int
+  /// Saldo depois do movimento. CHECK (on_hand_after >= 0).
+  onHandAfter Int               @map("on_hand_after")
+  reason      String
+  actorId     String            @map("actor_id") @db.Uuid
+  actor       User              @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  createdAt   DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([variantId, id])
+  @@map("stock_movements")
+}
+
+/// Unidades presas para um dono (hoje, o carrinho: "cart:<userId>") até `expires_at`.
+/// Reserva vencida não conta no disponível, mesmo antes de a limpeza apagar a linha.
+model StockReservation {
+  holder    String
+  variantId String         @map("variant_id") @db.Uuid
+  level     InventoryLevel @relation(fields: [variantId], references: [variantId], onDelete: Restrict)
+  /// CHECK (quantity > 0).
+  quantity  Int
+  /// CHECK (expires_at <= held_since + 2 h): o teto da reserva contínua.
+  expiresAt DateTime       @map("expires_at") @db.Timestamptz(3)
+  /// Início da reserva contínua; recomeça quando o dono reserva de novo depois de vencer.
+  heldSince DateTime       @map("held_since") @db.Timestamptz(3)
+  createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@id([holder, variantId])
+  @@index([variantId, expiresAt])
+  @@index([expiresAt])
+  @@map("stock_reservations")
 }
