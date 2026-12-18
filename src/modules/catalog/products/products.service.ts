@@ -23,8 +23,9 @@ import type {
   UpdateProductDto,
   UpdateVariantDto,
 } from './dto/product.dto';
+import { StockLevels } from '../../inventory/application/stock-levels';
 import { ProductsRepository } from './products.repository';
-import type { Page, ProductRecord, ProductSummary } from './products.types';
+import type { Page, ProductRecord, ProductSummary, VariantSnapshot } from './products.types';
 import { toAdminView, toPublicView } from './products.views';
 
 /** Constraints únicas do catálogo (ver a migração) e a mensagem de cada uma. */
@@ -37,29 +38,34 @@ const CONFLICT_MESSAGES: Record<string, string> = {
 
 @Injectable()
 export class ProductsService {
-  constructor(private readonly products: ProductsRepository) {}
+  constructor(
+    private readonly products: ProductsRepository,
+    private readonly stock: StockLevels,
+  ) {}
 
   // ---- vitrine -------------------------------------------------------------------------------
 
-  listForStorefront(query: { category?: string; cursor?: string; limit: number }) {
-    return this.products
-      .list({
-        statuses: ['ACTIVE'],
-        requireActiveVariant: true,
-        categorySlug: query.category,
-        cursor: query.cursor,
-        limit: query.limit,
-      })
-      .then(({ items, nextCursor }) => ({
-        items: items.map(({ id, name, slug, category, priceFromCents }) => ({
-          id,
-          name,
-          slug,
-          category,
-          priceFromCents,
-        })),
-        nextCursor,
-      }));
+  /** `inStock`: alguma variante ativa tem unidade disponível (sem dizer quantas). */
+  async listForStorefront(query: { category?: string; cursor?: string; limit: number }) {
+    const { items, nextCursor } = await this.products.list({
+      statuses: ['ACTIVE'],
+      requireActiveVariant: true,
+      categorySlug: query.category,
+      cursor: query.cursor,
+      limit: query.limit,
+    });
+    const stock = await this.stock.statusOf(items.flatMap((item) => item.activeVariantIds));
+    return {
+      items: items.map(({ id, name, slug, category, priceFromCents, activeVariantIds }) => ({
+        id,
+        name,
+        slug,
+        category,
+        priceFromCents,
+        inStock: activeVariantIds.some((v) => (stock.get(v) ?? 'OUT_OF_STOCK') !== 'OUT_OF_STOCK'),
+      })),
+      nextCursor,
+    };
   }
 
   async getForStorefront(slug: string) {
@@ -67,24 +73,44 @@ export class ProductsService {
     if (!product || !product.variants.some((v) => v.status === 'ACTIVE')) {
       throw new NotFoundError('Produto não encontrado');
     }
-    return toPublicView(product);
+    const stock = await this.stock.statusOf(product.variants.map((v) => v.id));
+    return toPublicView(product, stock);
+  }
+
+  // ---- outros módulos ------------------------------------------------------------------------
+
+  /** Variantes pelo id, para o carrinho e os pedidos. Id que não existe fica fora do mapa. */
+  async getVariantSnapshots(ids: string[]): Promise<Map<string, VariantSnapshot>> {
+    const snapshots = await this.products.findVariantSnapshots([...new Set(ids)]);
+    return new Map(snapshots.map((s) => [s.variantId, s]));
   }
 
   // ---- gestão --------------------------------------------------------------------------------
 
-  listForAdmin(query: {
+  async listForAdmin(query: {
     category?: string;
     status?: ProductStatus;
     cursor?: string;
     limit: number;
   }): Promise<Page<ProductSummary>> {
-    return this.products.list({
+    const { items, nextCursor } = await this.products.list({
       statuses: query.status ? [query.status] : [...PRODUCT_STATUSES],
       requireActiveVariant: false,
       categorySlug: query.category,
       cursor: query.cursor,
       limit: query.limit,
     });
+    return {
+      items: items.map(({ id, name, slug, status, category, priceFromCents }) => ({
+        id,
+        name,
+        slug,
+        status,
+        category,
+        priceFromCents,
+      })),
+      nextCursor,
+    };
   }
 
   async getForAdmin(id: string) {

@@ -1,0 +1,51 @@
+import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
+
+/** Maior corpo aceito. A API só recebe JSON pequeno; acima disso o Fastify responde 413. */
+export const BODY_LIMIT_BYTES = 64 * 1024;
+
+/**
+ * Headers de toda resposta (OWASP REST Security Cheat Sheet; ASVS 5.0 14.3.2). A API só fala
+ * JSON: nada de cache de resposta com dado pessoal, nada de o navegador adivinhar o tipo ou
+ * abrir a resposta num frame. O HSTS fica no proxy com TLS, que é quem sabe que há HTTPS.
+ */
+const SECURITY_HEADERS: Readonly<Record<string, string>> = {
+  'x-content-type-options': 'nosniff',
+  'x-frame-options': 'DENY',
+  'content-security-policy': "default-src 'none'; frame-ancestors 'none'",
+  'referrer-policy': 'no-referrer',
+};
+
+/**
+ * O adaptador HTTP da aplicação. O `main.ts` e o e2e usam este mesmo, para as opções de
+ * segurança serem testadas.
+ */
+export function createHttpAdapter(): FastifyAdapter {
+  return new FastifyAdapter({
+    // O padrão do Fastify é 0 (sem limite); sem proxy reverso na frente, um cliente lento
+    // seguraria a conexão indefinidamente.
+    requestTimeout: 30_000,
+    bodyLimit: BODY_LIMIT_BYTES,
+    // trustProxy fica desligado (padrão): a API recebe a conexão direto e o IP do rate limit
+    // é o do socket. Atrás de um proxy, apontar só para ele, nunca `true` (ver docs/review/infra.md).
+  });
+}
+
+/**
+ * Opções de criação da aplicação Nest. `bodyParser: false` tira os parsers que o FastifyAdapter
+ * do Nest registra (JSON e `application/x-www-form-urlencoded`): fica só o parser JSON do próprio
+ * Fastify, com o `bodyLimit` e a recusa de `__proto__`.
+ */
+export const HTTP_APP_OPTIONS = { bodyParser: false } as const;
+
+/** Configuração aplicada antes de a aplicação registrar as rotas. */
+export function configureHttpApp(app: NestFastifyApplication): void {
+  const server = app.getHttpAdapter().getInstance();
+  // A API só aceita JSON: corpo de outro tipo (formulário, texto, XML) recebe 415.
+  server.removeContentTypeParser('text/plain');
+  server.addHook('onSend', async (_request, reply, payload) => {
+    void reply.headers(SECURITY_HEADERS);
+    // Quem quiser cache (uma vitrine pública, no futuro) define o próprio Cache-Control.
+    if (!reply.hasHeader('cache-control')) void reply.header('cache-control', 'no-store');
+    return payload;
+  });
+}

@@ -2,7 +2,13 @@
  * RBAC por permissões: as rotas exigem permissões; os papéis são conjuntos delas.
  * Criar um papel novo (ex.: atendimento) não exige mudar nenhuma rota.
  */
-export const PERMISSIONS = ['catalog:write', 'customers:read', 'customers:write'] as const;
+export const PERMISSIONS = [
+  'catalog:write',
+  'customers:read',
+  'customers:write',
+  'inventory:read',
+  'inventory:write',
+] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
 /** Os mesmos valores do enum UserRole do banco. */

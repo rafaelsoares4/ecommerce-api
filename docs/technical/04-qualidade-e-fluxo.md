@@ -1,0 +1,81 @@
+# Qualidade e fluxo de trabalho
+
+## Testes
+
+| Camada | Onde | Como roda | Hoje |
+|---|---|---|---|
+| Unitários | `src/**/*.spec.ts` | `npm test` (Jest, sem banco) | 131 testes: regras puras (catálogo, carrinho, estoque, CPF, slug, Money), casos de uso das reservas, transação compartilhada, tokens, guards, env |
+| E2E | `test/*.e2e-spec.ts` | `npm run test:e2e` (Testcontainers sobe Postgres 17 e Redis 8 por suíte) | 107 testes em 8 suítes: health, auth, auth com Redis fora do ar, customers, catalog, cart, inventory, servidor HTTP |
+
+Regras do projeto:
+
+- Feature entra com teste; bug em fluxo importante entra com teste que reproduz a falha.
+- **O teste precisa falhar quando o código está errado.** Os controles importantes foram conferidos por mutação (tirar o controle e ver o teste falhar): limites de rate limit, falha fechada do Redis, `@IgnoreAccessToken`, `findOptions` na transação, `bodyParser: false`, trava do carrinho, trava do saldo ao reservar, condição do UPDATE de baixa, trava do carrinho ao tirar item (sem ela, deadlock e 500), teto da reserva (também tirando e pondo o item), limite de taxa do carrinho.
+- **Teste de concorrência** precisa de mais pedidos simultâneos do que vagas, com folga: com 6 pedidos para 1 vaga a corrida não aparecia e o teste passava sem a trava; com 20 para 10, falha nas três rodadas sem ela. Quando nem isso basta, o teste segura uma trava anterior (as linhas dos carrinhos) e solta todos os pedidos de uma vez: o de reservas do estoque pegava a corrida 1 vez em 3 e passou a pegar 3 em 3.
+- **Regra no banco** (CHECK, índice parcial) tem e2e que tenta violá-la direto pelo Prisma.
+- `--throw-deprecation` no e2e: um aviso de depreciação vira falha (pegou o uso concorrente do cliente pg dentro de transação).
+- `test/support/test-app.ts` sobe a aplicação com o mesmo adaptador e as mesmas opções HTTP do `main.ts`, cria um admin e devolve o token dele, e oferece `resetRateLimits()` e `stopRedis()`.
+
+## CI
+
+`.github/workflows/ci.yml`, em todo PR e push na main, com Node do `.nvmrc`:
+
+| Job | Passos | Timeout |
+|---|---|---|
+| Typecheck, lint, formatação e unitários | `npm ci` (4 min), `typecheck`, `lint`, `prettier --check`, `npm test` | 10 min |
+| e2e (Postgres e Redis reais via Testcontainers) | `npm ci` (4 min), `npm run test:e2e` | 15 min |
+
+- Actions fixadas por SHA.
+- O `npm ci` tem timeout próprio de 4 min por causa de um travamento intermitente do npm 11.19 no runner (14/12, sem causa no log; `--loglevel=verbose` ligado para investigar uma recaída).
+
+## Ruleset da main
+
+Ruleset do GitHub (id 29444935), sem bypass: proibido apagar a branch e fazer force push; PR obrigatório (0 aprovações, conversas resolvidas); os dois jobs do CI obrigatórios, com a branch atualizada com a main. Renomear um job exige atualizar o ruleset.
+
+## Segurança
+
+Alvo: **OWASP ASVS 5.0 nível 2**. Detalhes em [docs/review/security.md](../review/security.md) e [docs/review/infra.md](../review/infra.md).
+
+Já feito:
+
+| Área | O quê |
+|---|---|
+| Autenticação | argon2id, JWT com algoritmo e claims fixos, refresh token opaco com rotação e detecção de reuso, rate limit falhando fechado |
+| Autorização | Guards globais, RBAC por permissões, dono sempre do token, recurso alheio = 404 |
+| Validação | DTO Zod em toda entrada, `strictObject` nos corpos de auth, customers e carrinho (o catálogo ainda usa `z.object`, que descarta campo extra), limites de tamanho, regras semânticas no service |
+| Lógica de negócio | Preço e total no servidor, limites por cliente com trava de linha, regras repetidas no banco |
+| HTTP | 64 KiB, só JSON, headers de segurança, `no-store`, `requestTimeout` |
+| Banco | Timeouts de statement e de transação ociosa; SQL cru só com template parametrizado |
+| Dependências | `npm audit --omit=dev` sem vulnerabilidades |
+
+Pendente antes do primeiro deploy: log estruturado com eventos de segurança (ASVS 16.3), roles separadas no Postgres, ACL e TLS no Redis, Dockerfile endurecido, limpeza de `refresh_tokens` expirados (job do BullMQ), `trustProxy` e agrupamento IPv6 /64 nos limites por IP. Ao chegar em pagamentos: cheat sheets de webhook e de gateway da OWASP.
+
+## Fluxo de trabalho
+
+```mermaid
+flowchart LR
+  A[branch feat/*] --> B[código + testes]
+  B --> C[verificações locais]
+  C --> D[Rev]
+  D -->|P1/P2| B
+  D --> E[security-audit<br/>se toca auth, tokens,<br/>pagamentos, dados pessoais]
+  E --> F[aprovação do usuário]
+  F --> G[commit em inglês<br/>Conventional Commits]
+  G --> H[push + PR]
+  H --> I[CI verde + ruleset]
+  I --> J[merge pelo usuário]
+```
+
+- **Branches**: `chore/*`, `feat/*`; nunca direto na main (o ruleset impede).
+- **Rev** (`.claude/agents/rev.md`): revisor de código que roda antes de cada commit. Lê o ARCHITECTURE.md e os guias de `docs/review/`, roda typecheck, lint, prettier, unitários e e2e, e devolve P1/P2/P3 com veredito. P1 bloqueia; P2 é corrigido ou justificado por escrito. Não edita código.
+- **security-audit** (skill, modo diff review): revisão de segurança da mudança quando ela toca auth, tokens, pagamentos ou dados pessoais.
+- **Base do Rev**: stack nova ou troca de versão minor/major atualiza o resumo em `docs/review/sources/` e o guia correspondente no mesmo commit.
+- **Commits**: em inglês, `tipo(escopo): resumo`, com o email noreply do GitHub (por `includeIf` em `~/Local/Estudos/`); só com aprovação explícita do usuário. Código, comentários e documentação em português.
+
+## Agentes (planejado)
+
+O usuário lidera e decide; os agentes assessoram.
+
+- **Rev** (ativo): saúde do código e boas práticas, antes de cada commit.
+- **Iris** (planejada, a construir agora que o estoque está pronto): olhar de produto, ideias de features e regras de negócio.
+- **Execução fora do app** (em estudo): Claude Agent SDK em script e no CI, com traces e avaliações no Langfuse. Lições viram propostas revisadas pelo usuário e versionadas no git.

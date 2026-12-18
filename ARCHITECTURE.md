@@ -67,7 +67,7 @@ Um módulo novo escolhe um dos dois e segue o modelo por inteiro. Nada de padrã
    - **Dono das tabelas.** Cada tabela tem um módulo dono, o único que grava nela. Outro módulo pode **ler** pela relação do Prisma (ex.: customers lê `users` para exibir o email), mas muda os dados só pelo service exportado do dono (ex.: desativar a conta é `AuthService.setUserStatus`). Exceção registrada: o cadastro cria `users` e `customer_profiles` numa escrita aninhada do auth, para ser atômico.
 2. **Domínio isolado.** `domain/` não importa `@nestjs/*`, Prisma nem nada de `infra/`. Os tipos gerados pelo Prisma ficam na infraestrutura; repositórios convertem com mappers.
 3. **Casos de uso dependem de portas.** `application/` declara interfaces (`OrderRepository`, `PaymentGateway`, `UnitOfWork`); `infra/` as implementa; o `*.module.ts` liga uma à outra.
-4. **Transações.** Um caso de uso que grava em mais de um agregado usa a porta `UnitOfWork`, implementada sobre `prisma.$transaction`.
+4. **Transações.** Um caso de uso que grava em mais de um agregado usa a porta `UnitOfWork`, implementada por `Transactions` (`src/shared/database/transactions.ts`) sobre `prisma.$transaction`. Quem chama `run` dentro de uma transação aberta entra nela (AsyncLocalStorage): é assim que o carrinho e o estoque gravam juntos, numa conexão só. Repositório que participa lê `transactions.client` a cada consulta.
 5. **Validação na borda.** Toda entrada HTTP passa por um DTO Zod (`createZodDto`). Dentro do domínio, invariantes são garantidas pelas próprias entidades.
 6. **Config tipada.** Variáveis de ambiente só entram por `src/shared/config/env.ts`; a aplicação não sobe se alguma estiver inválida.
 
@@ -104,6 +104,35 @@ O RBAC não cobre **autorização por recurso** (um cliente ver só os próprios
 - **Nada se apaga**: produtos e variantes são arquivados, porque pedidos apontam para eles.
 - **Erros**: regra violada → 422; slug, SKU ou combinação repetidos → 409 (pela constraint única do banco); entrada inválida → 400 com a lista de campos.
 
+## Carrinho
+
+- **Um carrinho por cliente** (`carts`, chave = `user_id`), criado no primeiro item. Conta sem perfil de cliente (admin) não tem carrinho: o `PUT` responde 404, e as leituras veem um carrinho vazio.
+- **O item guarda só a variante e a quantidade.** Nome, SKU, preço e disponibilidade vêm do catálogo na leitura (`ProductsService.getVariantSnapshots`), e o subtotal é calculado no servidor com `Money`. O cliente nunca manda preço: o corpo do `PUT` aceita só `quantity` (campo extra → 400).
+- **Limites** (regras de validação e de negócio, ASVS 2.1.1 e 2.1.3): quantidade de 1 a 10 por item (DTO e CHECK no banco), até 50 itens diferentes. Os limites estão em `cart-rules.ts`.
+- **Disponível** = variante ativa de produto publicado. Variante inexistente, arquivada ou de produto em rascunho responde 422 com a mesma mensagem (sem revelar rascunhos). Item que deixa de estar à venda continua no carrinho, marcado `available: false`, sem preço e fora do total (`hasUnavailableItems`); só pode ser removido. O estoque entra com o módulo inventory.
+- **Concorrência**: cada escrita cria ou trava a linha do carrinho (`INSERT … ON CONFLICT DO UPDATE`, que trava a linha) antes de contar os itens, então o teto de 50 vale com pedidos simultâneos (há e2e com 20 pedidos para 10 vagas).
+- **Reserva de estoque** (decisão do usuário, 18/12): pôr ou mudar um item prende as unidades no estoque por 30 minutos, na mesma transação do item (sem estoque: 422 e nada muda). Cada alteração do carrinho renova o prazo, até 2 h seguidas desde o início da reserva (`held_since`, repetido num CHECK); só ler não renova. Tirar e pôr o item, ou reservar de novo menos de 30 min depois de a reserva acabar, continua a mesma reserva; passado o teto, o cliente espera 30 min (422). Reserva vencida deixa de contar e o item aparece com `reserved: false` (`hasUnreservedItems`); um novo `PUT` tenta reservar de novo. Tirar o item ou esvaziar solta a reserva na hora (a linha fica até a limpeza, para o teto valer).
+- **Rotas**: `GET /me/cart`, `PUT /me/cart/items/:variantId` (idempotente: define a quantidade), `DELETE /me/cart/items/:variantId` (404 se não está lá), `DELETE /me/cart` (204 sempre).
+
+## Estoque
+
+- **Módulo hexagonal** (`inventory/`): `domain/stock.ts` (regras puras), `application/` (casos de uso `StockLevels` e `StockReservations`, portas `InventoryRepository`, `UnitOfWork`, `Clock`), `infra/` (repositório Prisma, controller de admin, DTO). Exporta `StockLevels` (situação para a vitrine) e `StockReservations` (reserva para o carrinho e, depois, o pedido).
+- **Saldo físico** em `inventory_levels` (uma linha por variante; sem linha = 0). **Disponível = físico − reservas no prazo**, calculado na leitura.
+- **Movimentos** (`stock_movements`): entrada (`RECEIPT`, só soma) e ajuste (`ADJUSTMENT`, soma ou subtrai, nunca zero), sempre com motivo e autor (do token). Histórico só de inclusão: um trigger recusa UPDATE e DELETE; corrigir é lançar outro ajuste. A baixa é o UPDATE condicional atômico das regras de domínio; ajuste que deixaria o físico negativo é 422.
+- **Reservas** (`stock_reservations`, chave `holder + variant_id`, dono `cart:<userId>`): prender trava a linha do saldo (`FOR UPDATE`), soma as reservas no prazo dos outros donos e só grava se couber. Diminuir o que já tem sempre pode, mesmo se um ajuste deixou o físico abaixo das reservas. Ordem das travas: carrinho, depois saldo, reserva e item; toda escrita do carrinho, inclusive tirar e esvaziar, começa pela linha `carts`.
+- **Vencimento**: reserva vencida não conta, mesmo antes de ser apagada. `StockReservations.releaseExpired()` apaga as que acabaram há mais de 30 min (a espera do teto); o job que a agenda entra com o módulo de pedidos.
+- **Carga inicial**: a migração não cria saldo para as variantes que já existem; num banco com catálogo, tudo aparece esgotado até o admin lançar as entradas.
+- **Contra robôs** (revisão de segurança, 18/12, OWASP API6:2023): teto de 2 h para a reserva contínua, que tirar e pôr o item não zera, com 30 min de espera depois dele, e até 100 `PUT` por cliente a cada 10 min (429 com `Retry-After`). O limite de taxa usa o Redis e falha fechado: com o Redis fora do ar, o `PUT` do carrinho falha (GET e DELETE seguem). Limite que fica: a 422 revela o disponível exato até 10 unidades, e um robô com várias contas ainda disputa a unidade no instante em que a reserva vence; detecção de automação entra antes do deploy.
+- **O cliente vê a situação, nunca a quantidade** (decisão do usuário): `IN_STOCK`, `LOW_STOCK` (até 3 disponíveis) ou `OUT_OF_STOCK` em cada variante da vitrine, e `inStock` no produto.
+- **Rotas de admin**: `GET /admin/inventory/:variantId` (`inventory:read`; saldo, reservado, disponível e os 20 últimos movimentos) e `POST /admin/inventory/:variantId/movements` (`inventory:read` + `inventory:write`).
+
+## Segurança
+
+- **Alvo: OWASP ASVS 5.0 nível 2.** O checklist de revisão está em [docs/review/security.md](docs/review/security.md) e o de infraestrutura em [docs/review/infra.md](docs/review/infra.md); os resumos das fontes oficiais, em `docs/review/sources/`.
+- **Servidor HTTP** (`src/shared/http/http-server.ts`, usado pelo `main.ts` e pelo e2e): corpo até 64 KiB (413 acima), só JSON (415 para formulário, texto ou outro tipo; o Nest sobe com `bodyParser: false` e o parser de `text/plain` do Fastify é removido), `requestTimeout` de 30 s, `trustProxy` desligado, e toda resposta com `Cache-Control: no-store`, `nosniff` e os headers anti-frame. CORS desligado enquanto não houver front. HSTS e TLS ficam no proxy do deploy.
+- **Banco**: `statement_timeout` de 10 s e `idle_in_transaction_session_timeout` de 15 s em cada conexão.
+- **Pendências antes do primeiro deploy**: log estruturado com os eventos de segurança (login, 403, tentativas de passar de limite; ASVS 16.3), roles separadas no Postgres (migração × aplicação), ACL e TLS no Redis, e a imagem Docker conforme o infra.md.
+
 ## Regras de domínio que valem para todo o projeto
 
 - **Dinheiro em centavos inteiros** (`Money`), nunca `float`.
@@ -124,6 +153,6 @@ Feature nova entra com teste. Bug em fluxo importante entra com um teste que rep
 
 ## Roteiro
 
-1. **Fase 1, núcleo:** este monólito, módulo a módulo (catálogo ✓ → clientes/auth ✓ → carrinho → estoque → pedidos → pagamentos simulados).
+1. **Fase 1, núcleo:** este monólito, módulo a módulo (catálogo ✓ → clientes/auth ✓ → carrinho ✓ → estoque ✓ → pedidos → pagamentos simulados).
 2. **Fase 2, primeiro serviço distribuído:** extrair pagamentos ou estoque para um serviço TypeScript separado, com RabbitMQ ou Kafka, outbox e saga.
 3. **Fase 3, operar em escala:** Kubernetes local, OpenTelemetry e teste de carga com k6.

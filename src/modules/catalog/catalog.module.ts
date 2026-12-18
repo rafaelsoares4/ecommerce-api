@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { InventoryModule } from '../inventory/inventory.module';
 import {
   AdminCategoriesController,
   CategoriesController,
@@ -14,6 +15,8 @@ import { ProductsRepository } from './products/products.repository';
 import { ProductsService } from './products/products.service';
 
 @Module({
+  // A vitrine mostra a situação do estoque, lida pelo StockLevels exportado.
+  imports: [InventoryModule],
   controllers: [
     CategoriesController,
     AdminCategoriesController,
@@ -26,3 +29,6 @@ import { ProductsService } from './products/products.service';
   exports: [ProductsService],
 })
 export class CatalogModule {}
+
+/** Tipo público do catálogo, usado por quem consome o ProductsService. */
+export type { VariantSnapshot } from './products/products.types';

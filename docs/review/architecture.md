@@ -28,7 +28,7 @@ Fonte da verdade: [ARCHITECTURE.md](../../ARCHITECTURE.md). Este guia lista o qu
 
 - [ ] **Dinheiro em centavos inteiros** (`Money`, `*_cents` inteiro no banco). `number` com fração, `Float` ou `Decimal` para preço é **P1**.
 - [ ] **Preço congelado no pedido**: o item do pedido copia preço, nome e SKU no momento da compra.
-- [ ] **Estoque**: baixa condicional atômica (`updateMany` com `stock: { gte: n }` e conferência do `count`). Ler, calcular e gravar em passos separados sem lock é **P1** (race condition).
+- [ ] **Estoque**: baixa condicional atômica (`updateMany` com `stock: { gte: n }` e conferência do `count`, ou `UPDATE … SET on_hand = on_hand + delta WHERE … AND on_hand + delta >= 0 RETURNING on_hand` em SQL cru quando o saldo final precisa ser gravado). Ler, calcular e gravar em passos separados sem lock é **P1** (race condition).
 - [ ] **Nada se apaga** do que um pedido referencia: arquivar, não deletar.
 - [ ] **Máquinas de estado** (produto, pedido, pagamento): transição validada numa função/entidade única; mudar `status` direto no repositório sem passar pela regra é P1.
 - [ ] **Idempotência**: checkout com `Idempotency-Key`; webhook deduplicado pelo id do evento.
