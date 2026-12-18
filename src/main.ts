@@ -1,16 +1,17 @@
 import { NestFactory } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
-import { FastifyAdapter, NestFastifyApplication } from '@nestjs/platform-fastify';
+import { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { AppModule } from './app.module';
 import type { Env } from './shared/config/env';
+import { configureHttpApp, createHttpAdapter, HTTP_APP_OPTIONS } from './shared/http/http-server';
 
 async function bootstrap(): Promise<void> {
-  // requestTimeout: o padrão do Fastify é 0 (sem limite); sem proxy reverso na frente, um
-  // cliente lento seguraria a conexão indefinidamente.
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule,
-    new FastifyAdapter({ requestTimeout: 30_000 }),
+    createHttpAdapter(),
+    HTTP_APP_OPTIONS,
   );
+  configureHttpApp(app);
   app.enableShutdownHooks();
 
   const config = app.get<ConfigService<Env, true>>(ConfigService);

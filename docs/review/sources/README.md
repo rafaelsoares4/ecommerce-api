@@ -16,7 +16,8 @@ O Rev decide com base nestas fontes, nesta ordem. Quando duas fontes discordam, 
 | [postgres.md](postgres.md) | PostgreSQL 17 | postgresql.org/docs/17 |
 | [zod-typescript.md](zod-typescript.md) | Zod 4.6, TypeScript 5.9 | zod.dev, typescriptlang.org, typescript-eslint.io |
 | [redis-ioredis.md](redis-ioredis.md) | Redis 8, ioredis 5.11 | github.com/redis/ioredis |
-| [security-owasp.md](security-owasp.md) | OWASP API Top 10 2023 | owasp.org, cheatsheetseries.owasp.org |
+| [security-owasp.md](security-owasp.md) | OWASP ASVS 5.0.0, API Top 10 2023, cheat sheets | github.com/OWASP/ASVS, owasp.org, cheatsheetseries.owasp.org |
+| [infra.md](infra.md) | Node 24, Fastify 5.12, PostgreSQL 17, Redis 8, Docker | nodejs.org, fastify.dev, postgresql.org/docs/17, redis.io, cheatsheetseries.owasp.org |
 | [github-actions-npm.md](github-actions-npm.md) | GitHub Actions (ubuntu-latest), npm 11.19 | docs.github.com, docs.npmjs.com |
 | [auth-libs.md](auth-libs.md) | @nestjs/jwt 11.0, jsonwebtoken 9.0, @node-rs/argon2 2.2 | github.com/nestjs/jwt, github.com/auth0/node-jsonwebtoken, github.com/napi-rs/node-rs |
 | [testing.md](testing.md) | Jest 30, Testcontainers 12 | jestjs.io, node.testcontainers.org, docs.nestjs.com |

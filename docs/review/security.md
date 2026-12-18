@@ -1,6 +1,6 @@
 # Segurança
 
-Referência: OWASP API Security Top 10 (2023), aplicado a este projeto. Para revisões profundas de segurança existe a skill `security-audit` (modo diff review), que roda antes de commits que tocam auth, pagamentos ou dados pessoais.
+**Alvo: OWASP ASVS 5.0 nível 2** (L1 + L2), escolhido porque o projeto guarda dados pessoais e move dinheiro. O OWASP API Security Top 10 (2023) diz onde as APIs mais falham; o ASVS diz o que verificar. Os IDs entre parênteses (ex.: 2.3.4) são do ASVS 5.0.0. Infraestrutura e deploy: [infra.md](infra.md). Para revisões profundas de segurança existe a skill `security-audit` (modo diff review), que roda antes de commits que tocam auth, pagamentos ou dados pessoais.
 
 ## Autenticação e autorização
 
@@ -22,35 +22,58 @@ Referência: OWASP API Security Top 10 (2023), aplicado a este projeto. Para rev
 
 Fontes e detalhes: [sources/security-owasp.md](sources/security-owasp.md).
 
-## Consumo de recursos (API4)
+## Validação de entrada (V2.2, V1)
 
-- Limites de corpo, de tamanho de string e de array nos DTOs; paginação com `limit` máximo; nada de operação cara (hash de senha, envio de email) sem rate limit.
+- [ ] Toda entrada (corpo, query, params, header usado na regra) passa por DTO Zod com allowlist: corpo em `z.strictObject` (campo extra → 400), strings com `max`, números com faixa, arrays com `max`, enums em vez de string livre (2.2.1).
+- [ ] Validação **semântica** no service: a quantidade cabe no limite, a variante está ativa, a transição é válida (2.2.3). O DTO só garante o formato.
+- [ ] Regras de validação e limites de negócio documentados no `ARCHITECTURE.md` (2.1.1, 2.1.3). Limite novo sem documentação é P3; limite que falta (lista sem teto, quantidade sem máximo) é P2.
+- [ ] Nome de coluna ou direção de `orderBy` nunca vem da entrada sem passar por um enum (1.2.4).
+- [ ] Nada de merge recursivo de objeto da entrada (prototype pollution); o Fastify já recusa `__proto__` no JSON (há e2e).
+
+## Consumo de recursos (API4, 2.4.1)
+
+- Limites de corpo (global no servidor), de tamanho de string e de array nos DTOs; paginação com `limit` máximo; nada de operação cara (hash de senha, envio de email) sem rate limit.
 - Regex sobre entrada de usuário sem backtracking catastrófico (evitar `(a+)+`, quantificadores aninhados).
 
-## Fluxos de negócio sensíveis (API6)
+## Lógica de negócio (API6, V2.3)
 
-- Checkout, cupom e estoque com idempotência e conferências no servidor: o preço, o desconto e o total são **recalculados no servidor**, nunca aceitos do cliente (P1).
+- [ ] **Preço, desconto, frete e total são calculados no servidor** a partir do banco; o cliente manda id, quantidade e código de cupom. Aceitar valor do cliente é **P1**.
+- [ ] Limites por usuário aplicados no servidor (itens no carrinho, quantidade por item, endereços) e cobertos por teste (2.3.2).
+- [ ] Checagem seguida de ação (teto de itens, estoque, uso de cupom) é atômica: `UPDATE ... WHERE` condicional conferindo as linhas, `FOR UPDATE` ou `UNIQUE` (2.3.4). Ler, decidir e gravar sem trava em fluxo concorrente é P1 quando o limite protege dinheiro ou estoque; P2 nos demais.
+- [ ] Operação de negócio que grava em mais de um lugar é uma transação (2.3.3).
+- [ ] Fluxo em etapas (carrinho → pedido → pagamento) só anda na ordem; a transição é conferida no domínio (2.3.1).
+- [ ] Idempotência no checkout e no webhook: chave por usuário e operação, presa ao corpo original, execução única com concorrência.
 
 ## SSRF (API7) e integrações (API10)
 
 - URL externa só de lista fixa/config; nunca uma URL vinda do usuário em `fetch`.
 - Webhook: assinatura conferida sobre o corpo cru, com tolerância de horário e dedup pelo id do evento; payload validado com Zod.
 
-## Configuração (API8)
+## Configuração e HTTP (API8, V4, V13)
 
-- Segredo só pelo env validado, sem default no código, sem valor real no `.env.example`, nunca em log ou resposta.
-- Erro 500 sem stack nem mensagem interna para o cliente.
-- CORS com origens explícitas quando existir front; `@fastify/helmet` para headers.
+- Segredo só pelo env validado, sem default no código, sem valor real no `.env.example`, nunca em log ou resposta (13.3.1).
+- Toda resposta sai com `Cache-Control: no-store`, `X-Content-Type-Options: nosniff` e os headers anti-frame, pelo hook de `src/shared/http/http-server.ts` (14.3.2). Rota pública que queira cache (vitrine) define o próprio `Cache-Control` de propósito.
+- Corpo com `Content-Type` diferente de JSON (inclusive formulário e `text/plain`): 415; corpo acima do limite: 413. Os dois têm e2e. O `FastifyAdapter` do Nest registra um parser de formulário por conta própria: por isso a aplicação sobe com `HTTP_APP_OPTIONS` (`bodyParser: false`).
+- CORS desligado enquanto não houver front; depois, origens explícitas.
+- Docs da API (Swagger) e rotas de operação só expostas de propósito (13.4.5).
+
+## Logs e erros (V16)
+
+- Erro 500 sem stack nem mensagem interna para o cliente (16.5.1); o detalhe fica no log do servidor.
+- Falha de dependência de segurança (Redis do rate limit, verificação de assinatura) **falha fechado** (16.5.3).
+- Log nunca traz senha, token, header `Authorization`, CPF, telefone ou endereço completo (16.2.5).
+- **Pendência registrada**: o projeto ainda não loga eventos de segurança (login com sucesso e falha, 403, tentativa de passar de limite; 16.3.1–16.3.3). Entra com o logger estruturado, antes do primeiro deploy. Até lá, um P2 sobre isso num PR que não trata de logs é fora de escopo.
 
 ## Injeção
 
 - SQL só parametrizado (ver prisma-postgres.md). Nada de `eval`, `new Function`, `child_process` com entrada de usuário.
 - Nenhum dado de usuário montando caminho de arquivo sem normalizar e restringir à pasta.
 
-## Dados pessoais (LGPD)
+## Dados pessoais (LGPD, V14)
 
 - Coletar o mínimo (CPF só quando o pagamento exigir); não logar CPF, telefone, endereço completo, token.
 - Dado pessoal fora das respostas de listagem pública e admin que não precisem dele.
+- Dado sensível nunca na URL (path ou query), nem em chave de cache do Redis (14.2.1, 14.2.2).
 
 ## Dependências
 
