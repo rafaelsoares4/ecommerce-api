@@ -1,6 +1,6 @@
 # ecommerce-api
 
-API de e-commerce em TypeScript: monólito modular com NestJS, Fastify, Prisma, PostgreSQL e Redis. As decisões e convenções estão em [ARCHITECTURE.md](ARCHITECTURE.md).
+API de e-commerce em TypeScript: monólito modular com NestJS, Fastify, Prisma, PostgreSQL e Redis. As decisões e convenções estão em [ARCHITECTURE.md](ARCHITECTURE.md); a documentação técnica detalhada (stack, módulos, dados, testes e registro de decisões), em [docs/technical/](docs/technical/README.md).
 
 ## Requisitos
 
