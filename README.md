@@ -1,6 +1,6 @@
 # ecommerce-api
 
-API de e-commerce em TypeScript: monólito modular com NestJS, Fastify, Prisma, PostgreSQL e Redis. As decisões e convenções estão em [ARCHITECTURE.md](ARCHITECTURE.md).
+API de e-commerce em TypeScript: monólito modular com NestJS, Fastify, Prisma, PostgreSQL e Redis. As decisões e convenções estão em [ARCHITECTURE.md](ARCHITECTURE.md); a documentação técnica detalhada (stack, módulos, dados, testes e registro de decisões), em [docs/technical/](docs/technical/README.md).
 
 ## Requisitos
 
@@ -35,6 +35,7 @@ curl http://localhost:3333/health
 | `POST /auth/logout` | público | Encerra a sessão do refresh token (204) |
 | `GET/PATCH /me` | login | Conta e perfil (nome, telefone, CPF) |
 | `GET/POST /me/addresses`, `PATCH/DELETE /me/addresses/:id` | login | Endereços do cliente (até 10, um padrão) |
+| `GET/DELETE /me/cart`, `PUT/DELETE /me/cart/items/:variantId` | login | Carrinho do cliente (até 50 itens, 1–10 unidades cada; preço e total do servidor) |
 | `GET /admin/customers?cursor=&limit=`, `GET /admin/customers/:id` | `customers:read` | Clientes (a lista sem CPF e telefone) |
 | `PATCH /admin/customers/:id/status` | `customers:write` | Ativa ou desativa (desativar encerra as sessões) |
 | `GET /categories` | público | Árvore de categorias |

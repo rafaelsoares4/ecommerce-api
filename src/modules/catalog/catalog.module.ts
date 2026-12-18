@@ -26,3 +26,6 @@ import { ProductsService } from './products/products.service';
   exports: [ProductsService],
 })
 export class CatalogModule {}
+
+/** Tipo público do catálogo, usado por quem consome o ProductsService. */
+export type { VariantSnapshot } from './products/products.types';

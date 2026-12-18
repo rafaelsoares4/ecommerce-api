@@ -24,7 +24,7 @@ import type {
   UpdateVariantDto,
 } from './dto/product.dto';
 import { ProductsRepository } from './products.repository';
-import type { Page, ProductRecord, ProductSummary } from './products.types';
+import type { Page, ProductRecord, ProductSummary, VariantSnapshot } from './products.types';
 import { toAdminView, toPublicView } from './products.views';
 
 /** Constraints únicas do catálogo (ver a migração) e a mensagem de cada uma. */
@@ -68,6 +68,14 @@ export class ProductsService {
       throw new NotFoundError('Produto não encontrado');
     }
     return toPublicView(product);
+  }
+
+  // ---- outros módulos ------------------------------------------------------------------------
+
+  /** Variantes pelo id, para o carrinho e os pedidos. Id que não existe fica fora do mapa. */
+  async getVariantSnapshots(ids: string[]): Promise<Map<string, VariantSnapshot>> {
+    const snapshots = await this.products.findVariantSnapshots([...new Set(ids)]);
+    return new Map(snapshots.map((s) => [s.variantId, s]));
   }
 
   // ---- gestão --------------------------------------------------------------------------------
