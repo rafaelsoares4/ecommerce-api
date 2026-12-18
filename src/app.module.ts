@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_FILTER, APP_PIPE } from '@nestjs/core';
 import { AuthModule } from './modules/auth/auth.module';
+import { CartModule } from './modules/cart/cart.module';
 import { CatalogModule } from './modules/catalog/catalog.module';
 import { CustomersModule } from './modules/customers/customers.module';
 import { HealthModule } from './modules/health/health.module';
@@ -22,6 +23,7 @@ import { AppValidationPipe } from './shared/http/validation';
     AuthModule,
     CustomersModule,
     CatalogModule,
+    CartModule,
   ],
   providers: [
     { provide: APP_PIPE, useClass: AppValidationPipe },

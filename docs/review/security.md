@@ -39,7 +39,7 @@ Fontes e detalhes: [sources/security-owasp.md](sources/security-owasp.md).
 
 - [ ] **Preço, desconto, frete e total são calculados no servidor** a partir do banco; o cliente manda id, quantidade e código de cupom. Aceitar valor do cliente é **P1**.
 - [ ] Limites por usuário aplicados no servidor (itens no carrinho, quantidade por item, endereços) e cobertos por teste (2.3.2).
-- [ ] Checagem seguida de ação (teto de itens, estoque, uso de cupom) é atômica: `UPDATE ... WHERE` condicional conferindo as linhas, `FOR UPDATE` ou `UNIQUE` (2.3.4). Ler, decidir e gravar sem trava em fluxo concorrente é P1 quando o limite protege dinheiro ou estoque; P2 nos demais.
+- [ ] Checagem seguida de ação (teto de itens, estoque, uso de cupom) é atômica: `UPDATE ... WHERE` condicional conferindo as linhas, `FOR UPDATE` ou `UNIQUE` (2.3.4). Ler, decidir e gravar sem trava em fluxo concorrente é P1 quando o limite protege dinheiro ou estoque; P2 nos demais. O teste de concorrência precisa de mais pedidos simultâneos do que vagas com folga (o carrinho usa 20 para 10): com poucos, a corrida não aparece e o teste passa mesmo sem a trava.
 - [ ] Operação de negócio que grava em mais de um lugar é uma transação (2.3.3).
 - [ ] Fluxo em etapas (carrinho → pedido → pagamento) só anda na ordem; a transição é conferida no domínio (2.3.1).
 - [ ] Idempotência no checkout e no webhook: chave por usuário e operação, presa ao corpo original, execução única com concorrência.
