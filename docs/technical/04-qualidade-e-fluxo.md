@@ -4,14 +4,14 @@
 
 | Camada | Onde | Como roda | Hoje |
 |---|---|---|---|
-| Unitários | `src/**/*.spec.ts` | `npm test` (Jest, sem banco) | 105 testes: regras puras (catálogo, carrinho, CPF, slug, Money), tokens, guards, env |
-| E2E | `test/*.e2e-spec.ts` | `npm run test:e2e` (Testcontainers sobe Postgres 17 e Redis 8 por suíte) | 89 testes em 7 suítes: health, auth, auth com Redis fora do ar, customers, catalog, cart, servidor HTTP |
+| Unitários | `src/**/*.spec.ts` | `npm test` (Jest, sem banco) | 131 testes: regras puras (catálogo, carrinho, estoque, CPF, slug, Money), casos de uso das reservas, transação compartilhada, tokens, guards, env |
+| E2E | `test/*.e2e-spec.ts` | `npm run test:e2e` (Testcontainers sobe Postgres 17 e Redis 8 por suíte) | 107 testes em 8 suítes: health, auth, auth com Redis fora do ar, customers, catalog, cart, inventory, servidor HTTP |
 
 Regras do projeto:
 
 - Feature entra com teste; bug em fluxo importante entra com teste que reproduz a falha.
-- **O teste precisa falhar quando o código está errado.** Os controles importantes foram conferidos por mutação (tirar o controle e ver o teste falhar): limites de rate limit, falha fechada do Redis, `@IgnoreAccessToken`, `findOptions` na transação, `bodyParser: false`, trava do carrinho.
-- **Teste de concorrência** precisa de mais pedidos simultâneos do que vagas, com folga: com 6 pedidos para 1 vaga a corrida não aparecia e o teste passava sem a trava; com 20 para 10, falha nas três rodadas sem ela.
+- **O teste precisa falhar quando o código está errado.** Os controles importantes foram conferidos por mutação (tirar o controle e ver o teste falhar): limites de rate limit, falha fechada do Redis, `@IgnoreAccessToken`, `findOptions` na transação, `bodyParser: false`, trava do carrinho, trava do saldo ao reservar, condição do UPDATE de baixa, trava do carrinho ao tirar item (sem ela, deadlock e 500), teto da reserva (também tirando e pondo o item), limite de taxa do carrinho.
+- **Teste de concorrência** precisa de mais pedidos simultâneos do que vagas, com folga: com 6 pedidos para 1 vaga a corrida não aparecia e o teste passava sem a trava; com 20 para 10, falha nas três rodadas sem ela. Quando nem isso basta, o teste segura uma trava anterior (as linhas dos carrinhos) e solta todos os pedidos de uma vez: o de reservas do estoque pegava a corrida 1 vez em 3 e passou a pegar 3 em 3.
 - **Regra no banco** (CHECK, índice parcial) tem e2e que tenta violá-la direto pelo Prisma.
 - `--throw-deprecation` no e2e: um aviso de depreciação vira falha (pegou o uso concorrente do cliente pg dentro de transação).
 - `test/support/test-app.ts` sobe a aplicação com o mesmo adaptador e as mesmas opções HTTP do `main.ts`, cria um admin e devolve o token dele, e oferece `resetRateLimits()` e `stopRedis()`.
@@ -77,5 +77,5 @@ flowchart LR
 O usuário lidera e decide; os agentes assessoram.
 
 - **Rev** (ativo): saúde do código e boas práticas, antes de cada commit.
-- **Iris** (planejada, depois do módulo de estoque): olhar de produto, ideias de features e regras de negócio.
+- **Iris** (planejada, a construir agora que o estoque está pronto): olhar de produto, ideias de features e regras de negócio.
 - **Execução fora do app** (em estudo): Claude Agent SDK em script e no CI, com traces e avaliações no Langfuse. Lições viram propostas revisadas pelo usuário e versionadas no git.
