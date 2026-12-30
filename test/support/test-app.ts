@@ -1,4 +1,4 @@
-import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
+import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Test } from '@nestjs/testing';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { RedisContainer, type StartedRedisContainer } from '@testcontainers/redis';
@@ -39,7 +39,13 @@ export async function startTestApp(): Promise<TestApp> {
   const { AuthService } = await import('../../src/modules/auth/auth.service.js');
   const { REDIS } = await import('../../src/shared/cache/redis.token.js');
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
-  const app = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
+  const { configureHttpApp, createHttpAdapter, HTTP_APP_OPTIONS } =
+    await import('../../src/shared/http/http-server.js');
+  const app = moduleRef.createNestApplication<NestFastifyApplication>(
+    createHttpAdapter(),
+    HTTP_APP_OPTIONS,
+  );
+  configureHttpApp(app);
   await app.init();
   await app.getHttpAdapter().getInstance().ready();
 

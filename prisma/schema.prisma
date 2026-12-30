@@ -99,6 +99,7 @@ model ProductVariant {
   /// impede duas variantes com a mesma combinação, o que a tabela de ligação sozinha não garante.
   optionsKey   String               @map("options_key")
   optionValues VariantOptionValue[]
+  cartItems    CartItem[]
   createdAt    DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -146,6 +147,7 @@ model User {
   profile       CustomerProfile?
   addresses     Address[]
   refreshTokens RefreshToken[]
+  cart          Cart?
   createdAt     DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt     DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -203,4 +205,35 @@ model Address {
 
   @@index([userId])
   @@map("addresses")
+}
+
+// ---------------------------------------------------------------------------
+// Carrinho (dono: módulo cart)
+// Um carrinho por cliente, criado no primeiro item. O item guarda só a variante e a
+// quantidade: preço, nome e disponibilidade vêm do catálogo na hora da leitura.
+// ---------------------------------------------------------------------------
+
+model Cart {
+  userId    String     @id @map("user_id") @db.Uuid
+  user      User       @relation(fields: [userId], references: [id], onDelete: Restrict)
+  items     CartItem[]
+  createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("carts")
+}
+
+model CartItem {
+  userId    String         @map("user_id") @db.Uuid
+  cart      Cart           @relation(fields: [userId], references: [userId], onDelete: Cascade)
+  variantId String         @map("variant_id") @db.Uuid
+  variant   ProductVariant @relation(fields: [variantId], references: [id], onDelete: Restrict)
+  /// De 1 a 10: CHECK na migração do carrinho.
+  quantity  Int
+  createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@id([userId, variantId])
+  @@index([variantId])
+  @@map("cart_items")
 }

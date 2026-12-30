@@ -1,0 +1,118 @@
+# Módulos e modelo de dados
+
+A lista completa de rotas está no [README](../../README.md#rotas). Aqui, o que cada módulo faz por dentro.
+
+## health
+
+`GET /health`, público. Consulta o Postgres (`SELECT 1`) e o Redis (`PING`): 200 com `{ status: 'ok', checks }` ou 503 apontando o que caiu.
+
+## auth (camadas)
+
+**Dono de**: `users`, `refresh_tokens`.
+
+| Rota | Comportamento |
+|---|---|
+| `POST /auth/register` | Cria `users` (papel `CUSTOMER`) e `customer_profiles` numa escrita aninhada; devolve os tokens (201). 10 cadastros por IP por hora. |
+| `POST /auth/login` | Email + senha → access token e refresh token. Mesma resposta (401) para email inexistente, senha errada e conta desativada; o hash roda mesmo sem usuário (tempo parecido). 20 tentativas por IP e 5 por email em 15 min. |
+| `POST /auth/refresh` | Troca o refresh token por um par novo (rotação). |
+| `POST /auth/logout` | Revoga a família do refresh token (204). |
+
+- **Senha**: 8 a 128 caracteres, sem regra de composição; argon2id (m=19 MiB, t=2, p=1) em formato PHC.
+- **Email**: normalizado (trim + minúsculas) no DTO e garantido por CHECK no banco.
+- **Access token**: JWT HS256, 15 min, claims `sub`, `role`, `typ: 'access'`, `iss`, `aud`, `exp` (obrigatório no schema). A verificação fixa `algorithms: ['HS256']`, `iss` e `aud`. Não é revogável: expira.
+- **Refresh token**: 32 bytes aleatórios (opaco), guardado só como SHA-256, válido 30 dias a partir do login.
+  - A rotação usa `updateMany` condicional (só troca um token ainda válido).
+  - Reusar um token já trocado revoga a **família** inteira (indício de roubo).
+  - Logout revoga a família; desativar a conta revoga todas.
+- **Admin**: só por `npm run admin:create` (`src/cli/create-admin.ts`), nunca por HTTP.
+- **Exporta** `AuthService` (customers usa para desativar a conta).
+
+## customers (camadas)
+
+**Dono de**: `customer_profiles`, `addresses`.
+
+| Rota | Comportamento |
+|---|---|
+| `GET/PATCH /me` | Conta e perfil: nome (1–120), telefone, CPF. CPF validado pelos dígitos verificadores, guardado só com dígitos, único; no máximo 5 trocas por hora. |
+| `GET/POST /me/addresses`, `PATCH/DELETE /me/addresses/:id` | Até 10 endereços; no máximo um padrão (o primeiro vira padrão). Endereço de outro cliente responde 404. |
+| `GET /admin/customers`, `GET /admin/customers/:id` | Lista paginada sem CPF e telefone (LGPD); o detalhe traz. Exige `customers:read`. |
+| `PATCH /admin/customers/:id/status` | `ACTIVE` ou `DISABLED`; desativar revoga as sessões. Exige `customers:read` e `customers:write`. |
+
+- As escritas de endereço travam o perfil (`FOR NO KEY UPDATE`), para o teto e o padrão único valerem com pedidos simultâneos; o índice único parcial `addresses_one_default_per_user` garante o padrão também no banco.
+- O 409 de CPF repetido tem rate limit para não virar oráculo de "essa pessoa é cliente".
+
+## catalog (camadas)
+
+**Dono de**: `categories`, `products`, `product_options`, `option_values`, `product_variants`, `variant_option_values`.
+
+- **Produto × variante**: produto é o que aparece na vitrine; variante é o que se vende (SKU, preço). Todo produto tem ao menos uma variante; sem variação, uma variante sem opções.
+- **Opções normalizadas**: até 3 opções por produto (ex.: Cor, Tamanho), até 50 valores cada, até 100 variantes. Cada variante aponta para um valor de cada opção; `options_key` ("Cor=Azul|Tamanho=M") com `@@unique([productId, optionsKey])` impede combinação repetida.
+- **Máquina de estados** (`catalog-rules.ts`): `publish` (DRAFT→ACTIVE), `unpublish`, `archive`, `restore`. Produto ativo precisa de ao menos uma variante ativa; publicar e arquivar variante travam o produto (`FOR UPDATE`).
+- **Nada se apaga**: produtos e variantes são arquivados, porque pedidos e carrinhos apontam para eles.
+- **Vitrine** (`GET /products`, `/products/:slug`, `/categories`): só produtos ativos com variante ativa; lista com o menor preço; paginação por cursor (até 50). Categoria-pai lista os produtos das subcategorias.
+- **Gestão** (`/admin/*`, `catalog:write`): inclui rascunhos e arquivados.
+- **Preço**: centavos inteiros (`Money`), 0 a 100.000.000; CHECK `price_cents >= 0`.
+- **Erros**: regra violada 422; slug, SKU ou combinação repetidos 409 (pela constraint única); entrada inválida 400.
+- **Exporta** `ProductsService`, com `getVariantSnapshots(ids)` para outros módulos: SKU, preço, nome e slug do produto, opções e `purchasable` (variante ativa de produto ativo).
+
+## cart (camadas)
+
+**Dono de**: `carts`, `cart_items`.
+
+| Rota | Comportamento |
+|---|---|
+| `GET /me/cart` | Carrinho com preços atuais do catálogo; vazio se não existe. |
+| `PUT /me/cart/items/:variantId` | Corpo `{ quantity }` (1–10, nada mais). Define a quantidade (idempotente). Variante indisponível: 422. |
+| `DELETE /me/cart/items/:variantId` | 204; 404 se o item não está lá. |
+| `DELETE /me/cart` | Esvazia (204 sempre). |
+
+- **Um carrinho por cliente**, criado no primeiro item. Conta sem perfil de cliente (admin): o `PUT` responde 404; as leituras veem carrinho vazio.
+- **Preço sempre do servidor**: o item guarda só variante e quantidade; o total é calculado em `buildCartView` (`cart-rules.ts`) com `Money`.
+- **Indisponível** (variante arquivada, produto despublicado): o item fica, com `available: false`, sem preço e fora do subtotal; a resposta traz `hasUnavailableItems`. Só pode ser removido.
+- **Mesma resposta 422** para variante inexistente, arquivada ou de rascunho: o `PUT` não revela rascunhos.
+- **Limites**: 1–10 unidades (DTO e CHECK `cart_items_quantity_check`) e até 50 itens diferentes.
+- **Concorrência**: `lockOrCreate` faz `INSERT INTO carts … SELECT … FROM customer_profiles … ON CONFLICT (user_id) DO UPDATE … RETURNING`: cria o carrinho, confere o perfil e trava a linha numa ida ao banco. A contagem de itens vem depois, na mesma transação. Há e2e com 20 pedidos simultâneos para 10 vagas (sem a trava, entram de 12 a 15).
+- **Estoque** ainda não é conferido: entra com o módulo inventory.
+
+## Modelo de dados
+
+```mermaid
+erDiagram
+  categories ||--o{ categories : "parent"
+  categories ||--o{ products : ""
+  products ||--o{ product_options : ""
+  product_options ||--o{ option_values : ""
+  products ||--o{ product_variants : ""
+  product_variants ||--o{ variant_option_values : ""
+  option_values ||--o{ variant_option_values : ""
+  users ||--o| customer_profiles : ""
+  users ||--o{ addresses : ""
+  users ||--o{ refresh_tokens : ""
+  users ||--o| carts : ""
+  carts ||--o{ cart_items : ""
+  product_variants ||--o{ cart_items : ""
+```
+
+| Tabela | Chave | Regras no banco |
+|---|---|---|
+| `categories` | `id` (UUID v7) | `slug` único; pai com `RESTRICT` |
+| `products` | `id` | `slug` único; índices `(status, id)` e `category_id` |
+| `product_variants` | `id` | `sku` único; `(product_id, options_key)` único; CHECK `price_cents >= 0` |
+| `users` | `id` | `email` único; CHECK email minúsculo e sem espaços nas pontas |
+| `refresh_tokens` | `id` | `token_hash` único; índices `user_id`, `family_id` |
+| `customer_profiles` | `user_id` | `document` (CPF) único |
+| `addresses` | `id` | índice único parcial: um `is_default` por `user_id` |
+| `carts` | `user_id` | FK para `users` |
+| `cart_items` | `(user_id, variant_id)` | CHECK `quantity BETWEEN 1 AND 10`; FK para variante com `RESTRICT` |
+
+### Migrações
+
+| Migração | Conteúdo |
+|---|---|
+| `20261213221534_catalog` | Catálogo |
+| `20261213221551_variant_price_check` | CHECK do preço (à mão) |
+| `20261213225710_timestamptz` | Datas para `timestamptz(3)` |
+| `20261214021139_identity` | Usuários, tokens, perfis, endereços; CHECK do email e índice parcial do endereço padrão (à mão) |
+| `20261218193430_cart` | Carrinho; CHECK da quantidade (à mão) |
+
+Migração nova sai de `npm run prisma:migrate -- --create-only --name <nome>`; regra que o schema não expressa (CHECK, índice parcial) é acrescentada à mão no SQL, com um comentário e um e2e que tenta violar a regra.

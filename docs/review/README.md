@@ -10,7 +10,8 @@ Base de conhecimento do **Rev**, o agente revisor (`.claude/agents/rev.md`). Tam
 | [prisma-postgres.md](prisma-postgres.md) | `schema.prisma`, migrações, repositórios, transações, SQL cru. |
 | [zod-validation.md](zod-validation.md) | DTOs, `env.ts`, qualquer entrada externa. |
 | [redis.md](redis.md) | Cache, rate limit, locks, filas. |
-| [security.md](security.md) | Rotas, auth, tokens, segredos, entrada de usuário, dados pessoais. |
+| [security.md](security.md) | Rotas, auth, tokens, segredos, entrada de usuário, regras de negócio, dados pessoais. Alvo: ASVS 5.0 nível 2. |
+| [infra.md](infra.md) | Opções do servidor HTTP, conexão com banco e Redis, `docker-compose.yml`, Dockerfile e deploy. |
 | [ci.md](ci.md) | Workflows, `package.json` (scripts, engines, overrides), `.nvmrc`, ruleset da main. |
 | [testing.md](testing.md) | Sempre: toda feature tem teste, todo bug importante tem regressão. |
 

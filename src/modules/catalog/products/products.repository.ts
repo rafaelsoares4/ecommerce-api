@@ -9,7 +9,13 @@ import {
   type VariantInput,
   type VariantStatus,
 } from './catalog-rules';
-import type { OptionRecord, Page, ProductRecord, ProductSummary } from './products.types';
+import type {
+  OptionRecord,
+  Page,
+  ProductRecord,
+  ProductSummary,
+  VariantSnapshot,
+} from './products.types';
 
 type Db = PrismaService | Prisma.TransactionClient;
 
@@ -89,6 +95,35 @@ export class ProductsQueries {
       })),
       nextCursor: rows.length > filter.limit ? page[page.length - 1].id : null,
     };
+  }
+
+  /** Variantes pelo id, com o produto. Ids que não existem ficam de fora. */
+  async findVariantSnapshots(ids: string[]): Promise<VariantSnapshot[]> {
+    if (ids.length === 0) return [];
+    const rows = await this.db.productVariant.findMany({
+      where: { id: { in: ids } },
+      select: {
+        id: true,
+        sku: true,
+        priceCents: true,
+        status: true,
+        product: { select: { name: true, slug: true, status: true } },
+        optionValues: {
+          select: { optionValue: { select: { value: true, option: { select: { name: true } } } } },
+        },
+      },
+    });
+    return rows.map((row) => ({
+      variantId: row.id,
+      sku: row.sku,
+      priceCents: row.priceCents,
+      productName: row.product.name,
+      productSlug: row.product.slug,
+      selection: Object.fromEntries(
+        row.optionValues.map(({ optionValue }) => [optionValue.option.name, optionValue.value]),
+      ),
+      purchasable: row.status === 'ACTIVE' && row.product.status === 'ACTIVE',
+    }));
   }
 
   async categoryExists(id: string): Promise<boolean> {

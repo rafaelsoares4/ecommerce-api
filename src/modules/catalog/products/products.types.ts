@@ -42,3 +42,16 @@ export interface Page<T> {
   items: T[];
   nextCursor: string | null;
 }
+
+/** O que outros módulos (carrinho, pedidos) sabem de uma variante, lido do catálogo na hora. */
+export interface VariantSnapshot {
+  variantId: string;
+  sku: string;
+  priceCents: number;
+  productName: string;
+  productSlug: string;
+  /** Opção → valor escolhido ("Cor" → "Azul"). */
+  selection: Record<string, string>;
+  /** Variante ativa de produto publicado: pode ir para o carrinho e ser comprada. */
+  purchasable: boolean;
+}
