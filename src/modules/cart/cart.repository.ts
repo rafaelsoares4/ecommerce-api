@@ -1,13 +1,15 @@
 import { Injectable } from '@nestjs/common';
-import type { Prisma } from '../../generated/prisma/client';
-import { PrismaService } from '../../shared/database/prisma.service';
+import { Transactions, type Db } from '../../shared/database/transactions';
 import type { CartItemRow } from './cart-rules';
-
-type Db = PrismaService | Prisma.TransactionClient;
 
 /** Carrinho. Toda consulta filtra pelo dono (`userId`), que vem do access token. */
 export class CartQueries {
-  constructor(protected readonly db: Db) {}
+  /** Lido a cada consulta: dentro de `Transactions.run`, é o cliente da transação em curso. */
+  constructor(private readonly client: () => Db) {}
+
+  protected get db(): Db {
+    return this.client();
+  }
 
   /** Na ordem em que os itens entraram. */
   listItems(userId: string): Promise<CartItemRow[]> {
@@ -29,6 +31,18 @@ export class CartQueries {
       SELECT user_id, now(), now() FROM customer_profiles WHERE user_id = ${userId}::uuid
       ON CONFLICT (user_id) DO UPDATE SET updated_at = now()
       RETURNING user_id`;
+    return rows.length === 1;
+  }
+
+  /**
+   * Trava o carrinho que já existe (false se não existe). Toda escrita começa pela linha do
+   * carrinho, inclusive tirar e esvaziar: com a mesma ordem de travas que o `setItem`
+   * (carrinho, saldo, reserva, item), escritas simultâneas do mesmo cliente não se travam em
+   * ciclo. `FOR NO KEY UPDATE` conflita com a trava do `ON CONFLICT DO UPDATE`.
+   */
+  async lock(userId: string): Promise<boolean> {
+    const rows = await this.db.$queryRaw<{ user_id: string }[]>`
+      SELECT user_id FROM carts WHERE user_id = ${userId}::uuid FOR NO KEY UPDATE`;
     return rows.length === 1;
   }
 
@@ -61,11 +75,15 @@ export class CartQueries {
 
 @Injectable()
 export class CartRepository extends CartQueries {
-  constructor(private readonly prisma: PrismaService) {
-    super(prisma);
+  constructor(private readonly transactions: Transactions) {
+    super(() => transactions.client);
   }
 
+  /**
+   * Pela transação compartilhada: o que o estoque grava dentro de `work` (a reserva) entra
+   * na mesma transação do carrinho.
+   */
   inTransaction<T>(work: (tx: CartQueries) => Promise<T>): Promise<T> {
-    return this.prisma.$transaction((tx) => work(new CartQueries(tx)));
+    return this.transactions.run(() => work(this));
   }
 }

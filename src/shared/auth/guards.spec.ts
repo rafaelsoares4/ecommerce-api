@@ -44,7 +44,13 @@ describe('JwtAuthGuard', () => {
     expect(request.principal).toEqual({
       userId: USER_ID,
       role: 'ADMIN',
-      permissions: ['catalog:write', 'customers:read', 'customers:write'],
+      permissions: [
+        'catalog:write',
+        'customers:read',
+        'customers:write',
+        'inventory:read',
+        'inventory:write',
+      ],
     });
   });
 

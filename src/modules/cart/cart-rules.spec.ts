@@ -29,6 +29,7 @@ describe('buildCartView', () => {
         ['a', snapshot('a', { priceCents: 1990 })],
         ['b', snapshot('b', { priceCents: 500 })],
       ]),
+      new Map(),
     );
 
     expect(view.subtotalCents).toBe(2 * 1990 + 3 * 500);
@@ -47,6 +48,7 @@ describe('buildCartView', () => {
         ['a', snapshot('a')],
         ['b', snapshot('b', { purchasable: false })],
       ]),
+      new Map(),
     );
 
     expect(view.items).toHaveLength(2);
@@ -61,12 +63,51 @@ describe('buildCartView', () => {
   });
 
   it('carrinho vazio', () => {
-    expect(buildCartView([], new Map())).toEqual({
+    expect(buildCartView([], new Map(), new Map())).toEqual({
       items: [],
       subtotalCents: 0,
       totalQuantity: 0,
       hasUnavailableItems: false,
+      hasUnreservedItems: false,
     });
+  });
+
+  it('item reservado só quando a reserva no prazo cobre a quantidade', () => {
+    const until = new Date('2026-12-18T21:00:00Z');
+    const view = buildCartView(
+      [
+        { variantId: 'a', quantity: 2 },
+        { variantId: 'b', quantity: 3 },
+        { variantId: 'c', quantity: 1 },
+      ],
+      new Map([
+        ['a', snapshot('a')],
+        ['b', snapshot('b')],
+        ['c', snapshot('c')],
+      ]),
+      new Map([
+        ['a', { quantity: 2, expiresAt: until }],
+        ['b', { quantity: 1, expiresAt: until }],
+      ]),
+    );
+
+    expect(view.items.map((i) => [i.reserved, i.reservedUntil])).toEqual([
+      [true, until],
+      [false, null],
+      [false, null],
+    ]);
+    expect(view.hasUnreservedItems).toBe(true);
+  });
+
+  it('item indisponível sem reserva não conta como sem reserva', () => {
+    const view = buildCartView(
+      [{ variantId: 'a', quantity: 1 }],
+      new Map([['a', snapshot('a', { purchasable: false })]]),
+      new Map(),
+    );
+
+    expect(view.hasUnavailableItems).toBe(true);
+    expect(view.hasUnreservedItems).toBe(false);
   });
 });
 

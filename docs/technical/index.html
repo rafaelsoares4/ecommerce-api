@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Documentação técnica ecommerce-api</title>
-<meta name="claude:search" content="Documentação técnica, em azul, preto e branco, de uma API de e-commerce em NestJS, Fastify, Prisma e PostgreSQL. Mostra a arquitetura em diagramas, a stack com versões, os módulos e o modelo de dados, testes, CI, segurança e o registro de decisões em linha do tempo. Parece um site de documentação de uma página, no estilo arc42 com ADRs e caminhos de leitura.">
+<meta name="claude:search" content="Documentação técnica, em azul, preto e branco, de uma API de e-commerce em NestJS, Fastify, Prisma e PostgreSQL. Mostra a arquitetura em diagramas, a stack com versões, os módulos, o modelo de dados com diagrama das tabelas, testes, CI, segurança e o registro de decisões em linha do tempo. Parece um site de documentação de uma página, no estilo arc42 com ADRs e caminhos de leitura.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap">
 <style>
@@ -77,6 +77,16 @@ th{font-weight:700;border-bottom:2px solid var(--ink)}
 .team{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
 .team .card h3{font-size:24px}
 footer{font-size:14px;color:var(--soft)}
+.er{background:var(--bg);border:1px solid var(--line);border-radius:6px;overflow-x:auto}
+.er svg{display:block;min-width:900px;width:100%;height:auto}
+.er text{font-family:"Schibsted Grotesk",system-ui,sans-serif}
+.codehead{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin:24px 0 8px}
+.codehead button{font:inherit;font-size:15px;min-height:44px;padding:0 18px;border:2px solid var(--ink);background:var(--ink);color:var(--bg);border-radius:99px;cursor:pointer}
+.codehead button:focus-visible{outline:3px solid var(--em);outline-offset:2px}
+pre.dbml{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:16px;max-height:420px;font:13.5px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;margin:0}
+.legend{display:flex;flex-wrap:wrap;gap:16px;font-size:14px;color:var(--soft);margin:10px 0 0}
+.legend b{color:var(--ink)}
+
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:700}.stack td:empty{display:none}.tl .row{grid-template-columns:1fr;gap:2px}.bars div{grid-template-columns:110px minmax(0,1fr) 36px}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -84,18 +94,18 @@ footer{font-size:14px;color:var(--soft)}
 <body>
 
 <nav class="top scroll" aria-label="Seções">
-<a href="#inicio">Início</a><a href="#stack">Stack</a><a href="#arquitetura">Arquitetura</a><a href="#modulos">Módulos</a><a href="#dados">Dados</a><a href="#qualidade">Qualidade</a><a href="#seguranca">Segurança</a><a href="#decisoes">Decisões</a><a href="#agentes">Agentes</a>
+<a href="#inicio">Início</a><a href="#stack">Stack</a><a href="#arquitetura">Arquitetura</a><a href="#modulos">Módulos</a><a href="#dados">Dados</a><a href="#banco">Banco</a><a href="#qualidade">Qualidade</a><a href="#seguranca">Segurança</a><a href="#decisoes">Decisões</a><a href="#agentes">Agentes</a>
 </nav>
 
 <header class="hero" id="inicio">
 <div class="l">
-<span class="tag">Estado em 18/12/2026 · branch feat/cart</span>
+<span class="tag">Estado em 18/12/2026 · branch feat/inventory</span>
 <h1>ecommerce-api: um monólito modular pronto para virar serviços</h1>
-<p>API de e-commerce em TypeScript com NestJS 11, Fastify 5, Prisma 7, PostgreSQL 17 e Redis. Catálogo, contas, clientes e carrinho estão prontos; estoque, pedidos e pagamentos vêm a seguir.</p>
+<p>API de e-commerce em TypeScript com NestJS 11, Fastify 5, Prisma 7, PostgreSQL 17 e Redis. Catálogo, contas, clientes, carrinho e estoque estão prontos; pedidos e pagamentos vêm a seguir.</p>
 <p>As regras vivem no código e também no banco. Toda entrada passa por um schema Zod. O alvo de segurança é o OWASP ASVS 5.0 nível 2.</p>
 </div>
 <div class="r" aria-label="Diagrama de módulos">
-<svg viewBox="0 0 520 400" role="img" aria-label="Fastify na frente, guards e pipe, cinco módulos e três dependências compartilhadas: PostgreSQL, Redis e config">
+<svg viewBox="0 0 520 400" role="img" aria-label="Fastify na frente, guards e pipe, seis módulos e três dependências compartilhadas: PostgreSQL, Redis e config">
 <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
 <g font-family="Schibsted Grotesk,system-ui,sans-serif" fill="currentColor">
 <rect x="20" y="16" width="480" height="48" rx="6" fill="none" stroke="currentColor" stroke-width="2.5"/>
@@ -105,16 +115,15 @@ footer{font-size:14px;color:var(--soft)}
 <rect x="60" y="92" width="400" height="40" rx="6" fill="#1f4fff" stroke="none"/>
 <text x="260" y="117" text-anchor="middle" font-weight="700" font-size="15" fill="#fff">JwtAuthGuard → PermissionsGuard → pipe Zod</text>
 <line x1="260" y1="132" x2="260" y2="158" stroke="currentColor" stroke-width="2" marker-end="url(#ar)"/>
-<g font-weight="700" font-size="15">
-<rect x="20" y="160" width="88" height="86" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><text x="64" y="208" text-anchor="middle">health</text>
-<rect x="118" y="160" width="88" height="86" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><text x="162" y="208" text-anchor="middle">auth</text>
-<rect x="216" y="160" width="88" height="86" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><text x="260" y="200" text-anchor="middle">customers</text>
-<rect x="314" y="160" width="88" height="86" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><text x="358" y="208" text-anchor="middle">catalog</text>
-<rect x="412" y="160" width="88" height="86" rx="6" fill="currentColor"/><text x="456" y="200" text-anchor="middle" fill="var(--con)">cart</text><text x="456" y="222" text-anchor="middle" font-size="12" font-weight="400" fill="var(--con)">lê o catalog</text>
+<g font-weight="700" font-size="13">
+<rect x="20" y="160" width="74" height="86" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><text x="57" y="208" text-anchor="middle">health</text>
+<rect x="101" y="160" width="74" height="86" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><text x="138" y="208" text-anchor="middle">auth</text>
+<rect x="182" y="160" width="74" height="86" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><text x="219" y="200" text-anchor="middle">customers</text><text x="219" y="222" text-anchor="middle" font-size="11" font-weight="400">usa auth</text>
+<rect x="263" y="160" width="74" height="86" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><text x="300" y="208" text-anchor="middle">catalog</text>
+<rect x="344" y="160" width="74" height="86" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><text x="381" y="200" text-anchor="middle">cart</text><text x="381" y="222" text-anchor="middle" font-size="11" font-weight="400">reserva</text>
+<rect x="425" y="160" width="74" height="86" rx="6" fill="currentColor" stroke="currentColor" stroke-width="2"/><text x="462" y="200" text-anchor="middle" fill="var(--con)">inventory</text><text x="462" y="222" text-anchor="middle" font-size="11" font-weight="400" fill="var(--con)">novo</text>
 </g>
-<text x="260" y="222" text-anchor="middle" font-size="12">usa auth</text>
-<line x1="402" y1="203" x2="410" y2="203" stroke="currentColor" stroke-width="2" marker-end="url(#ar)"/>
-<g stroke="currentColor" stroke-width="1.5" stroke-dasharray="4 4"><line x1="64" y1="246" x2="110" y2="318"/><line x1="64" y1="246" x2="280" y2="318"/><line x1="162" y1="246" x2="130" y2="318"/><line x1="260" y1="246" x2="150" y2="318"/><line x1="358" y1="246" x2="170" y2="318"/><line x1="456" y1="246" x2="190" y2="318"/><line x1="162" y1="246" x2="300" y2="318"/><line x1="260" y1="246" x2="320" y2="318"/></g>
+<g stroke="currentColor" stroke-width="1.5" stroke-dasharray="4 4"><line x1="57" y1="246" x2="110" y2="318"/><line x1="138" y1="246" x2="125" y2="318"/><line x1="219" y1="246" x2="140" y2="318"/><line x1="300" y1="246" x2="155" y2="318"/><line x1="381" y1="246" x2="170" y2="318"/><line x1="462" y1="246" x2="190" y2="318"/><line x1="57" y1="246" x2="280" y2="318"/><line x1="138" y1="246" x2="300" y2="318"/><line x1="219" y1="246" x2="320" y2="318"/></g>
 <rect x="40" y="320" width="200" height="60" rx="30" fill="none" stroke="currentColor" stroke-width="2.5"/><text x="140" y="346" text-anchor="middle" font-weight="800" font-size="16">PostgreSQL 17</text><text x="140" y="364" text-anchor="middle" font-size="12">Prisma 7 · CHECK · travas</text>
 <rect x="260" y="320" width="120" height="60" rx="30" fill="none" stroke="currentColor" stroke-width="2.5"/><text x="320" y="346" text-anchor="middle" font-weight="800" font-size="16">Redis 8</text><text x="320" y="364" text-anchor="middle" font-size="12">rate limit</text>
 <rect x="392" y="320" width="108" height="60" rx="30" fill="none" stroke="currentColor" stroke-width="2.5"/><text x="446" y="346" text-anchor="middle" font-weight="800" font-size="16">.env</text><text x="446" y="364" text-anchor="middle" font-size="12">validado (Zod)</text>
@@ -126,11 +135,11 @@ footer{font-size:14px;color:var(--soft)}
 <section class="band" aria-label="Números">
 <div class="in">
 <div class="stats">
-<div><b>5</b><span>módulos no ar</span></div>
-<div><b>35</b><span>rotas HTTP</span></div>
-<div><b>105</b><span>testes unitários</span></div>
-<div><b>89</b><span>testes e2e em 7 suítes</span></div>
-<div><b>17</b><span>decisões registradas</span></div>
+<div><b>6</b><span>módulos no ar</span></div>
+<div><b>37</b><span>rotas HTTP</span></div>
+<div><b>131</b><span>testes unitários</span></div>
+<div><b>107</b><span>testes e2e em 8 suítes</span></div>
+<div><b>21</b><span>decisões registradas</span></div>
 <div><b>0</b><span>vulnerabilidades (npm audit, produção)</span></div>
 </div>
 <div class="paths">
@@ -159,13 +168,13 @@ footer{font-size:14px;color:var(--soft)}
 <thead><tr><th>Padrão</th><th>Quando</th><th>Módulos</th></tr></thead>
 <tbody>
 <tr><td>Camadas</td><td>Cadastros e regras simples: controller → service → repository, regras puras em <code>*-rules.ts</code></td><td>catalog, customers, auth, cart</td></tr>
-<tr><td>Hexagonal</td><td>Regra rica: <code>domain/</code>, <code>application/</code>, <code>infra/</code></td><td>inventory, orders, payments (futuros)</td></tr>
+<tr><td>Hexagonal</td><td>Regra rica: <code>domain/</code>, <code>application/</code>, <code>infra/</code></td><td>inventory; orders e payments (futuros)</td></tr>
 </tbody>
 </table>
 </div>
 <div>
 <div class="aside"><b>Repositório com transação</b>Cada repositório tem uma classe de consultas sobre qualquer cliente Prisma e um método <code>inTransaction</code>. O service usa as mesmas consultas dentro e fora da transação.</div>
-<div class="aside"><b>Concorrência</b>Regra que lê antes de gravar trava uma linha antes: <code>FOR UPDATE</code> no produto, <code>FOR NO KEY UPDATE</code> no perfil, <code>INSERT … ON CONFLICT DO UPDATE</code> no carrinho.</div>
+<div class="aside"><b>Concorrência</b>Regra que lê antes de gravar trava uma linha antes: <code>FOR UPDATE</code> no produto, <code>FOR NO KEY UPDATE</code> no perfil, <code>INSERT … ON CONFLICT DO UPDATE</code> no carrinho, <code>FOR UPDATE</code> no saldo ao reservar. A baixa de estoque é um UPDATE condicional, sem trava prévia.</div>
 </div>
 </div>
 <h3 style="margin-top:28px">O caminho de uma requisição</h3>
@@ -201,7 +210,7 @@ footer{font-size:14px;color:var(--soft)}
 
 <section class="band" id="dados">
 <div class="in">
-<h2>Dados: nove tabelas de negócio, cinco migrações</h2>
+<h2>Dados: as regras que o banco garante, em sete migrações</h2>
 <div class="grid2">
 <div class="scroll"><table class="stack">
 <thead><tr><th>Tabela</th><th>Chave</th><th>Regra no banco</th></tr></thead>
@@ -216,7 +225,293 @@ footer{font-size:14px;color:var(--soft)}
 </div>
 </section>
 
-<section class="band alt" id="qualidade">
+<section class="band alt" id="banco">
+<div class="in">
+<h2>Banco de dados: quinze tabelas, cada uma com um módulo dono</h2>
+<p>Diagrama gerado do <code>docs/technical/schema.dbml</code>, no formato do <a href="https://dbdiagram.io/d">dbdiagram.io</a>: copie o DBML abaixo e cole lá para editar, mover as tabelas ou exportar em PNG, PDF ou SQL. A fonte da verdade continua sendo o <code>prisma/schema.prisma</code> e as migrações.</p>
+<div class="er" id="er" aria-label="Diagrama entidade-relacionamento"></div>
+<div class="legend"><span><b>PK</b> chave primária</span><span><b style="color:var(--emd)">FK</b> chave estrangeira</span><span><b>UQ</b> única</span><span><b>1 — N</b> um para muitos</span><span><b>1 — 1</b> um para um</span><span>Faixas = módulo dono</span></div>
+<div class="codehead"><h3 style="margin:0">schema.dbml</h3><button id="copydbml" type="button">Copiar DBML</button></div>
+<pre class="dbml" id="dbml">// Modelo de dados do ecommerce-api em DBML, para o dbdiagram.io.
+// Fonte da verdade: prisma/schema.prisma e o SQL de prisma/migrations/. Atualize este arquivo
+// no mesmo PR que mudar o schema. Para ver ou editar: cole o conteúdo em https://dbdiagram.io/d
+// Regras escritas à mão nas migrações (CHECK, índice parcial, trigger) estão nas notas.
+
+Project ecommerce_api {
+  database_type: 'PostgreSQL'
+  Note: 'PostgreSQL 17. Ids em UUID v7; datas em timestamptz(3). Cada tabela tem um módulo dono, o único que grava nela.'
+}
+
+// ---- catalog ---------------------------------------------------------------------------------
+
+Enum "ProductStatus" {
+  DRAFT
+  ACTIVE
+  ARCHIVED
+}
+
+Enum "VariantStatus" {
+  ACTIVE
+  ARCHIVED
+}
+
+Table categories {
+  id uuid [pk, note: 'UUID v7']
+  name text [not null]
+  slug text [not null, unique]
+  parent_id uuid [ref: &gt; categories.id, note: 'ON DELETE RESTRICT; dois níveis no máximo (regra no service)']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null]
+
+  indexes {
+    parent_id
+  }
+}
+
+Table products {
+  id uuid [pk]
+  name text [not null]
+  slug text [not null, unique]
+  description text [not null]
+  status "ProductStatus" [not null, default: 'DRAFT']
+  category_id uuid [not null, ref: &gt; categories.id, note: 'ON DELETE RESTRICT']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null]
+
+  indexes {
+    (status, id)
+    category_id
+  }
+  Note: 'Nada se apaga: produtos são arquivados.'
+}
+
+Table product_options {
+  id uuid [pk]
+  product_id uuid [not null, ref: &gt; products.id, note: 'ON DELETE CASCADE']
+  name text [not null]
+  position int [not null]
+
+  indexes {
+    (product_id, name) [unique]
+  }
+  Note: 'Até 3 opções por produto (regra no DTO).'
+}
+
+Table option_values {
+  id uuid [pk]
+  option_id uuid [not null, ref: &gt; product_options.id, note: 'ON DELETE CASCADE']
+  value text [not null]
+  position int [not null]
+
+  indexes {
+    (option_id, value) [unique]
+  }
+}
+
+Table product_variants {
+  id uuid [pk]
+  product_id uuid [not null, ref: &gt; products.id, note: 'ON DELETE RESTRICT']
+  sku text [not null, unique]
+  price_cents int [not null, note: 'CHECK (price_cents &gt;= 0)']
+  status "VariantStatus" [not null, default: 'ACTIVE']
+  options_key text [not null, note: 'Ex.: "Cor=Azul|Tamanho=M"']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null]
+
+  indexes {
+    (product_id, options_key) [unique, note: 'impede combinação repetida']
+  }
+}
+
+Table variant_option_values {
+  variant_id uuid [not null, ref: &gt; product_variants.id, note: 'ON DELETE CASCADE']
+  option_value_id uuid [not null, ref: &gt; option_values.id, note: 'ON DELETE RESTRICT']
+
+  indexes {
+    (variant_id, option_value_id) [pk]
+    option_value_id
+  }
+}
+
+// ---- auth -----------------------------------------------------------------------------------
+
+Enum "UserRole" {
+  ADMIN
+  CUSTOMER
+}
+
+Enum "UserStatus" {
+  ACTIVE
+  DISABLED
+}
+
+Table users {
+  id uuid [pk]
+  email text [not null, unique, note: 'CHECK (email = lower(btrim(email)))']
+  password_hash text [not null, note: 'argon2id em formato PHC']
+  role "UserRole" [not null]
+  status "UserStatus" [not null, default: 'ACTIVE']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null]
+
+  indexes {
+    (role, id)
+  }
+}
+
+Table refresh_tokens {
+  id uuid [pk]
+  user_id uuid [not null, ref: &gt; users.id, note: 'ON DELETE RESTRICT']
+  family_id uuid [not null, note: 'reuso de um token revoga a família']
+  token_hash text [not null, unique, note: 'SHA-256; o token nunca é guardado']
+  expires_at timestamptz [not null]
+  revoked_at timestamptz
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    user_id
+    family_id
+  }
+}
+
+// ---- customers ------------------------------------------------------------------------------
+
+Table customer_profiles {
+  user_id uuid [pk, ref: - users.id, note: 'ON DELETE RESTRICT']
+  name text [not null]
+  phone text
+  document text [unique, note: 'CPF, só dígitos']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null]
+}
+
+Table addresses {
+  id uuid [pk]
+  user_id uuid [not null, ref: &gt; users.id, note: 'ON DELETE RESTRICT']
+  recipient text [not null]
+  zip_code text [not null]
+  street text [not null]
+  number text [not null]
+  complement text
+  district text [not null]
+  city text [not null]
+  state char(2) [not null]
+  is_default boolean [not null, default: false]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null]
+
+  indexes {
+    user_id
+  }
+  Note: 'Índice único parcial addresses_one_default_per_user (user_id) WHERE is_default. Até 10 por cliente.'
+}
+
+// ---- cart -----------------------------------------------------------------------------------
+
+Table carts {
+  user_id uuid [pk, ref: - users.id, note: 'ON DELETE RESTRICT; um carrinho por cliente']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null]
+}
+
+Table cart_items {
+  user_id uuid [not null, ref: &gt; carts.user_id, note: 'ON DELETE CASCADE']
+  variant_id uuid [not null, ref: &gt; product_variants.id, note: 'ON DELETE RESTRICT']
+  quantity int [not null, note: 'CHECK (quantity BETWEEN 1 AND 10)']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null]
+
+  indexes {
+    (user_id, variant_id) [pk]
+    variant_id
+  }
+  Note: 'Só variante e quantidade: preço vem do catálogo na leitura. Até 50 itens (regra no service).'
+}
+
+// ---- inventory ------------------------------------------------------------------------------
+
+Enum "StockMovementType" {
+  RECEIPT
+  ADJUSTMENT
+}
+
+Table inventory_levels {
+  variant_id uuid [pk, ref: - product_variants.id, note: 'ON DELETE RESTRICT']
+  on_hand int [not null, note: 'CHECK (on_hand &gt;= 0)']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null]
+
+  Note: 'Saldo físico. Variante sem linha tem estoque 0. Disponível = on_hand menos as reservas no prazo.'
+}
+
+Table stock_movements {
+  id uuid [pk]
+  variant_id uuid [not null, ref: &gt; inventory_levels.variant_id, note: 'ON DELETE RESTRICT']
+  type "StockMovementType" [not null]
+  delta int [not null, note: 'CHECK (delta &lt;&gt; 0 AND (type &lt;&gt; RECEIPT OR delta &gt; 0))']
+  on_hand_after int [not null, note: 'CHECK (on_hand_after &gt;= 0)']
+  reason text [not null]
+  actor_id uuid [not null, ref: &gt; users.id, note: 'ON DELETE RESTRICT']
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (variant_id, id)
+  }
+  Note: 'Só de inclusão: trigger stock_movements_append_only recusa UPDATE e DELETE.'
+}
+
+Table stock_reservations {
+  holder text [not null, note: '"cart:&lt;userId&gt;" (depois, "order:&lt;id&gt;")']
+  variant_id uuid [not null, ref: &gt; inventory_levels.variant_id, note: 'ON DELETE RESTRICT']
+  quantity int [not null, note: 'CHECK (quantity &gt; 0)']
+  expires_at timestamptz [not null, note: '30 min depois da última alteração; CHECK (expires_at &lt;= held_since + 2 h)']
+  held_since timestamptz [not null, note: 'início da reserva contínua; sobrevive a tirar e pôr o item, recomeça 30 min depois do fim']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null]
+
+  indexes {
+    (holder, variant_id) [pk]
+    (variant_id, expires_at)
+    expires_at
+  }
+  Note: 'Reserva vencida ou solta não conta no disponível. Soltar só encerra a linha (expires_at = agora); a limpeza apaga 30 min depois do fim.'
+}
+
+// ---- grupos (um por módulo dono) ------------------------------------------------------------
+
+TableGroup catalog {
+  categories
+  products
+  product_options
+  option_values
+  product_variants
+  variant_option_values
+}
+
+TableGroup auth {
+  users
+  refresh_tokens
+}
+
+TableGroup customers {
+  customer_profiles
+  addresses
+}
+
+TableGroup cart {
+  carts
+  cart_items
+}
+
+TableGroup inventory {
+  inventory_levels
+  stock_movements
+  stock_reservations
+}</pre>
+</div>
+</section>
+
+<section class="band" id="qualidade">
 <div class="in">
 <h2>Qualidade: o teste tem de falhar quando o código está errado</h2>
 <div class="grid2">
@@ -248,7 +543,7 @@ footer{font-size:14px;color:var(--soft)}
 </div>
 </section>
 
-<section class="band" id="seguranca">
+<section class="band alt" id="seguranca">
 <div class="in">
 <h2>Segurança: alvo OWASP ASVS 5.0 nível 2</h2>
 <div class="grid2">
@@ -265,9 +560,9 @@ footer{font-size:14px;color:var(--soft)}
 </div>
 </section>
 
-<section class="band alt" id="decisoes">
+<section class="band" id="decisoes">
 <div class="in">
-<h2>Decisões: dezessete escolhas, com data e motivo</h2>
+<h2>Decisões: vinte e uma escolhas, com data e motivo</h2>
 <p>Formato ADR: cada entrada tem contexto, alternativas e consequências no <code>05-decisoes.md</code>. Marcadas com etiqueta as que o usuário decidiu diretamente.</p>
 <div class="filters" role="group" aria-label="Filtrar decisões">
 <button id="f-all" data-f="all" aria-pressed="true">Todas</button>
@@ -285,7 +580,7 @@ footer{font-size:14px;color:var(--soft)}
 <h2>Agentes: uma equipe que assessora, quem decide é a liderança</h2>
 <div class="team">
 <div class="card"><h3>Rev</h3><span class="v">Saúde do código</span><p>Revisa cada mudança antes do commit contra o ARCHITECTURE.md e os guias de <code>docs/review/</code>. Roda as verificações e devolve P1, P2 e P3 com veredito. Não edita código.</p><small>.claude/agents/rev.md · ativo</small></div>
-<div class="card"><h3>Iris</h3><span class="v">Olhar de produto</span><p>Fonte de ideias de features, pequenas adições e regras de negócio. Propõe com riscos de valor, usabilidade, viabilidade e negócio, appetite, RICE e critérios de aceite.</p><small>Construída depois do módulo de estoque</small></div>
+<div class="card"><h3>Iris</h3><span class="v">Olhar de produto</span><p>Fonte de ideias de features, pequenas adições e regras de negócio. Propõe com riscos de valor, usabilidade, viabilidade e negócio, appetite, RICE e critérios de aceite.</p><small>Próxima a construir, com o estoque pronto</small></div>
 <div class="card"><h3>Próximo</h3><span class="v">Agent SDK + Langfuse</span><p>Rodar os agentes por script e no CI, com traces e avaliações no Langfuse, sem depender do app desktop. Lições viram propostas revisadas e versionadas no git.</p><small>Em estudo</small></div>
 </div>
 </div>
@@ -321,7 +616,8 @@ const mods=[
 ['auth','users, refresh_tokens','Cadastro, login, refresh com rotação e reuso que revoga a família, logout. Rate limit por IP e por email. Admin só por script.'],
 ['customers','customer_profiles, addresses','Perfil com CPF validado e único, até 10 endereços com um padrão, gestão pelo admin sem CPF na lista.'],
 ['catalog','categories, products, variantes e opções','Até 3 opções e 100 variantes, combinação única, máquina de estados, nada se apaga. Exporta snapshots de variante.'],
-['cart','carts, cart_items','Preço sempre do servidor, 1 a 10 unidades, até 50 itens, item indisponível fica marcado e fora do total.']
+['cart','carts, cart_items','Preço sempre do servidor, 1 a 10 unidades, até 50 itens, reserva o estoque por 30 min na mesma transação do item.'],
+['inventory','inventory_levels, stock_movements, stock_reservations','Hexagonal. Entradas e ajustes com motivo e autor, histórico só de inclusão, reservas com trava do saldo e teto de 2 h; a vitrine vê só a situação.']
 ];
 $('modcards').innerHTML=mods.map(([n,t,d])=>`<div class="card"><h3>${n}</h3><span class="v">${t}</span><p>${d}</p></div>`).join('');
 
@@ -334,21 +630,24 @@ const tables=[
 ['customer_profiles','user_id','CPF único'],
 ['addresses','id','índice parcial: um padrão por cliente'],
 ['carts','user_id','FK para users'],
-['cart_items','(user_id, variant_id)','CHECK quantity entre 1 e 10']
+['cart_items','(user_id, variant_id)','CHECK quantity entre 1 e 10'],
+['inventory_levels','variant_id','CHECK on_hand ≥ 0'],
+['stock_movements','id','CHECK delta ≠ 0, entrada positiva; trigger só de inclusão'],
+['stock_reservations','(holder, variant_id)','CHECK quantity > 0; CHECK teto de 2 h']
 ];
 $('tables').innerHTML=tables.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('');
 
-const migs=[['13/12','catalog','Catálogo'],['13/12','variant_price_check','CHECK do preço'],['13/12','timestamptz','Datas em timestamptz(3)'],['14/12','identity','Usuários, tokens, perfis, endereços'],['18/12','cart','Carrinho e CHECK da quantidade']];
+const migs=[['13/12','catalog','Catálogo'],['13/12','variant_price_check','CHECK do preço'],['13/12','timestamptz','Datas em timestamptz(3)'],['14/12','identity','Usuários, tokens, perfis, endereços'],['18/12','cart','Carrinho e CHECK da quantidade'],['18/12','inventory','Estoque, CHECKs e trigger do histórico'],['18/12','reservation_hold_cap','Teto de 2 h da reserva']];
 $('migs').innerHTML=migs.map(([d,n,t])=>`<div class="row"><span class="d">${d}</span><div><h3>${n}</h3><p>${t}</p></div></div>`).join('');
 
-const suites=[['catalog',32],['auth',21],['customers',16],['cart',12],['servidor HTTP',5],['health',2],['auth com Redis fora',1]];
+const suites=[['catalog',32],['auth',21],['customers',16],['inventory',18],['cart',12],['servidor HTTP',5],['health',2],['auth com Redis fora',1]];
 $('bars').innerHTML=suites.map(([n,v])=>`<div><span>${n}</span><i style="width:${v/32*100}%"></i><b>${v}</b></div>`).join('');
 
 const done=[
 ['Autenticação','argon2id, JWT com algoritmo e claims fixos, refresh opaco com rotação e detecção de reuso'],
 ['Autorização','Guards globais, RBAC por permissões, recurso alheio responde 404'],
 ['Validação','Zod em toda entrada, limites de tamanho, strictObject em auth, customers e carrinho'],
-['Lógica de negócio','Preço no servidor, limites com trava de linha, regras repetidas no banco'],
+['Lógica de negócio','Preço no servidor, limites com trava de linha, estoque sem venda acima do físico, regras repetidas no banco'],
 ['HTTP','64 KiB, só JSON, headers de segurança, no-store, requestTimeout'],
 ['Banco','Timeouts de statement e de transação ociosa; SQL só parametrizado']
 ];
@@ -372,11 +671,56 @@ const adrs=[
 ['14/12','D14','Node fixado na versão exata','CI e máquina local na mesma versão.','proc',0],
 ['18/12','D15','Alvo OWASP ASVS 5.0 nível 2','Checklists do Rev citam os IDs do ASVS.','seg',1],
 ['18/12','D16','Servidor só JSON, limites compartilhados com o e2e','Veio de um achado do Rev.','seg',0],
-['18/12','D17','Carrinho com preço lido na hora','O preço congela só no pedido.','dados',1]
+['18/12','D17','Carrinho com preço lido na hora','O preço congela só no pedido.','dados',1],
+['18/12','D18','Estoque reservado ao pôr no carrinho','30 min, renovados até 2 h (tirar e pôr não zera); limite de taxa contra robôs.','dados',1],
+['18/12','D19','Cliente vê a situação do estoque, não a quantidade','Disponível, últimas unidades ou esgotado.','seg',1],
+['18/12','D20','Transação compartilhada entre módulos','AsyncLocalStorage: carrinho e estoque numa conexão só.','arq',0],
+['18/12','D21','Histórico de estoque só de inclusão','Trigger no banco recusa UPDATE e DELETE.','dados',0]
 ];
 const draw=f=>{$('adrs').innerHTML=adrs.filter(a=>f==='all'||a[4]===f).slice().reverse().map(([d,id,t,c,,u])=>`<div class="row"><span class="d">${d}</span><div><h3>${id}. ${t}${u?'<span class="who">decisão do usuário</span>':''}</h3><p>${c}</p></div></div>`).join('')};
 draw('all');
 document.querySelectorAll('.filters button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.filters button').forEach(x=>x.setAttribute('aria-pressed',x===b));draw(b.dataset.f)}));
+
+const W=180,HH=26,RH=19;
+const groups=[
+['catalog',20,30,440,640],['cart',480,30,220,270],['inventory',480,330,220,450],['auth',740,30,220,290],['customers',740,350,220,330]
+];
+const T={
+categories:[40,70,[['id','PK'],['parent_id','FK'],['slug','UQ']]],
+products:[40,200,[['id','PK'],['category_id','FK'],['slug','UQ'],['status','']]],
+product_options:[40,360,[['id','PK'],['product_id','FK'],['name','']]],
+option_values:[40,490,[['id','PK'],['option_id','FK'],['value','']]],
+product_variants:[250,200,[['id','PK'],['product_id','FK'],['sku','UQ'],['price_cents','≥ 0']]],
+variant_option_values:[250,400,[['variant_id','PK FK'],['option_value_id','PK FK']]],
+carts:[500,70,[['user_id','PK FK']]],
+cart_items:[500,160,[['user_id','PK FK'],['variant_id','PK FK'],['quantity','1–10']]],
+inventory_levels:[500,370,[['variant_id','PK FK'],['on_hand','≥ 0']]],
+stock_movements:[500,470,[['id','PK'],['variant_id','FK'],['actor_id','FK'],['delta','≠ 0']]],
+stock_reservations:[500,620,[['holder','PK'],['variant_id','PK FK'],['quantity','> 0'],['expires_at','≤ +2 h'],['held_since','']]],
+users:[760,70,[['id','PK'],['email','UQ'],['role','']]],
+refresh_tokens:[760,190,[['id','PK'],['user_id','FK'],['token_hash','UQ']]],
+customer_profiles:[760,390,[['user_id','PK FK'],['document','UQ']]],
+addresses:[760,500,[['id','PK'],['user_id','FK'],['is_default','1 por cliente']]]
+};
+const refs=[
+['products','categories','N'],['product_options','products','N'],['option_values','product_options','N'],
+['product_variants','products','N'],['variant_option_values','product_variants','N'],['variant_option_values','option_values','N'],
+['cart_items','carts','N'],['cart_items','product_variants','N'],['carts','users','1'],
+['inventory_levels','product_variants','1'],['stock_movements','inventory_levels','N'],['stock_movements','users','N'],
+['stock_reservations','inventory_levels','N'],['refresh_tokens','users','N'],['customer_profiles','users','1'],['addresses','users','N']
+];
+const h=n=>HH+T[n][2].length*RH;
+const esc=t=>String(t).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'})[c]);
+let g=groups.map(([n,x,y,w,hh])=>`<rect x="${x}" y="${y}" width="${w}" height="${hh}" rx="8" fill="var(--panel)" stroke="var(--line)"/><text x="${x+12}" y="${y+22}" font-size="14" font-weight="800" fill="var(--emd)">${n}</text>`).join('');
+const path=(a,b)=>{const [ax,ay]=T[a],[bx,by]=T[b];const ya=ay+h(a)/2,yb=by+h(b)/2;
+ if(Math.abs(ax-bx)<W){const x=Math.min(ax,bx);return [`M${ax} ${ya} C${x-34} ${ya} ${x-34} ${yb} ${bx} ${yb}`,ax-14,ya-5,bx-10,yb-5]}
+ const r=ax<bx,sx=r?ax+W:ax,ex=r?bx:bx+W,m=(sx+ex)/2;
+ return [`M${sx} ${ya} C${m} ${ya} ${m} ${yb} ${ex} ${yb}`,sx+(r?6:-14),ya-5,ex+(r?-12:6),yb-5]};
+g+=refs.map(([a,b,c])=>{const [d,lx,ly,tx,ty]=path(a,b);return `<path d="${d}" fill="none" stroke="var(--em)" stroke-width="1.6"/><text x="${lx}" y="${ly}" font-size="12" font-weight="700" fill="var(--emd)">${c}</text><text x="${tx}" y="${ty}" font-size="12" font-weight="700" fill="var(--emd)">1</text>`}).join('');
+g+=`<path d="M${T.categories[0]+W} ${T.categories[1]+HH+RH*1.5} h22 v-${RH} h-22" fill="none" stroke="var(--em)" stroke-width="1.6"/>`;
+g+=Object.entries(T).map(([n,[x,y,cols]])=>`<g><rect x="${x}" y="${y}" width="${W}" height="${h(n)}" rx="5" fill="var(--bg)" stroke="var(--ink)" stroke-width="1.5"/><rect x="${x}" y="${y}" width="${W}" height="${HH}" rx="5" fill="var(--ink)"/><text x="${x+10}" y="${y+17}" font-size="13" font-weight="700" fill="var(--bg)">${esc(n)}</text>`+cols.map(([c,k],i)=>`<text x="${x+10}" y="${y+HH+14+i*RH}" font-size="12.5" font-weight="${k.includes('PK')?700:400}" fill="var(--ink)">${esc(c)}</text><text x="${x+W-10}" y="${y+HH+14+i*RH}" font-size="11.5" text-anchor="end" font-weight="700" fill="${k.includes('FK')?'var(--emd)':'var(--soft)'}">${esc(k)}</text>`).join('')+`</g>`).join('');
+$('er').innerHTML=`<svg viewBox="0 0 980 800" role="img" aria-label="Tabelas agrupadas por módulo: catalog, cart, inventory, auth e customers, com as relações entre elas">${g}</svg>`;
+$('copydbml').addEventListener('click',async e=>{try{await navigator.clipboard.writeText($('dbml').textContent);e.target.textContent='Copiado'}catch{e.target.textContent='Selecione e copie'}setTimeout(()=>e.target.textContent='Copiar DBML',2000)});
 }
 </script>
 </body>

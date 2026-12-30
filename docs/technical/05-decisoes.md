@@ -73,3 +73,22 @@ Cada entrada: data, decisão, contexto, alternativas consideradas e consequênci
 - **Decisão**: o item guarda só variante e quantidade; preço e disponibilidade vêm do catálogo a cada leitura; item indisponível fica marcado e fora do total.
 - **Alternativas**: congelar o preço ao pôr no carrinho (o preço congela só no pedido).
 - **Consequências**: o total do carrinho pode mudar entre leituras; o checkout recalcula e confere tudo de novo. Estoque fica para o módulo inventory.
+
+### D18. Estoque reservado ao pôr no carrinho (18/12, decisão do usuário)
+- **Decisão**: pôr ou mudar um item prende as unidades por 30 minutos, renovados a cada alteração do carrinho até 2 h seguidas; vencida, a reserva deixa de contar.
+- **Alternativas**: reservar só no checkout (recomendada; carrinho abandonado não segura estoque); baixar só no pagamento (dois clientes podem pagar pela última unidade).
+- **Consequências**: o cliente sabe na hora se há estoque; carrinho parado segura unidades por até 30 min; o checkout converte a reserva do carrinho na do pedido. Contra robôs que renovam sem parar (achado da revisão, corrigido em 18/12 por decisão do usuário): teto de 2 h, que tirar e pôr o item não zera (o início vale até 30 min depois do fim da reserva, e passado o teto o cliente espera esses 30 min), e limite de 100 alterações do carrinho por cliente a cada 10 min, no Redis (falha fechado). Um robô com várias contas ainda disputa a unidade quando a reserva vence; detecção de automação fica para antes do deploy.
+
+### D19. O cliente vê a situação do estoque, não a quantidade (18/12, decisão do usuário)
+- **Decisão**: `IN_STOCK`, `LOW_STOCK` (até 3) ou `OUT_OF_STOCK`; a mensagem da 422 não diz quantas restam.
+- **Consequências**: a vitrine não expõe o estoque; o admin vê os números na rota de gestão. Limite: tentando quantidades de 1 a 10 no carrinho, um cliente descobre o disponível exato até 10 unidades (acima disso, só que há 10 ou mais).
+
+### D20. Transação compartilhada entre módulos com AsyncLocalStorage (18/12)
+- **Decisão**: `Transactions.run` entra na transação em curso; os repositórios que participam leem `transactions.client` a cada consulta.
+- **Contexto**: carrinho e estoque precisam gravar juntos. Duas transações aninhadas prenderiam duas conexões por requisição e esgotariam o pool (já visto num teste de mutação do carrinho).
+- **Alternativas**: compensar a reserva se o carrinho falhar (janela de inconsistência); passar o cliente Prisma entre módulos (vaza infraestrutura).
+- **Consequências**: a ordem das travas é sempre carrinho, saldo, reserva e item, também para tirar e esvaziar (um deadlock entre PUT e DELETE do mesmo item mostrou isso na revisão).
+
+### D21. Histórico de estoque só de inclusão, garantido no banco (18/12)
+- **Decisão**: `stock_movements` com trigger que recusa UPDATE e DELETE; corrigir é lançar outro ajuste.
+- **Consequências**: a soma dos movimentos sempre explica o saldo; o expurgo futuro de histórico antigo terá de passar pela migração do trigger.

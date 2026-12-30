@@ -35,7 +35,7 @@ describe('Carrinho (e2e, Postgres e Redis reais)', () => {
 
   type Variant = { id: string; sku: string };
   let categoryId: string;
-  /** Cria um produto com estas variantes (preço em centavos) e publica se pedido. */
+  /** Cria um produto com estas variantes (preço em centavos), põe 100 unidades de cada no estoque e publica se pedido. */
   const createProduct = async (
     slug: string,
     variants: { sku: string; priceCents: number; options: Record<string, string> }[],
@@ -47,6 +47,15 @@ describe('Carrinho (e2e, Postgres e Redis reais)', () => {
         .post('/admin/products', { name: slug, slug, categoryId, options, variants })
         .expect(201)
     ).body as { id: string; variants: Variant[] };
+    for (const variant of product.variants) {
+      await admin
+        .post(`/admin/inventory/${variant.id}/movements`, {
+          type: 'RECEIPT',
+          quantity: 100,
+          reason: 'carga do e2e',
+        })
+        .expect(201);
+    }
     if (publish) await admin.post(`/admin/products/${product.id}/publish`).expect(200);
     return product;
   };
@@ -91,6 +100,7 @@ describe('Carrinho (e2e, Postgres e Redis reais)', () => {
       subtotalCents: 0,
       totalQuantity: 0,
       hasUnavailableItems: false,
+      hasUnreservedItems: false,
     });
   });
 
@@ -112,12 +122,15 @@ describe('Carrinho (e2e, Postgres e Redis reais)', () => {
           available: true,
           unitPriceCents: 5990,
           lineTotalCents: 11980,
+          reserved: true,
+          reservedUntil: expect.any(String),
         },
         expect.objectContaining({ variantId: preta.id, quantity: 1, lineTotalCents: 6490 }),
       ],
       subtotalCents: 11980 + 6490,
       totalQuantity: 3,
       hasUnavailableItems: false,
+      hasUnreservedItems: false,
     });
     expect((await customer.get().expect(200)).body).toEqual(res.body);
   });

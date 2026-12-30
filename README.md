@@ -35,17 +35,19 @@ curl http://localhost:3333/health
 | `POST /auth/logout` | público | Encerra a sessão do refresh token (204) |
 | `GET/PATCH /me` | login | Conta e perfil (nome, telefone, CPF) |
 | `GET/POST /me/addresses`, `PATCH/DELETE /me/addresses/:id` | login | Endereços do cliente (até 10, um padrão) |
-| `GET/DELETE /me/cart`, `PUT/DELETE /me/cart/items/:variantId` | login | Carrinho do cliente (até 50 itens, 1–10 unidades cada; preço e total do servidor) |
+| `GET/DELETE /me/cart`, `PUT/DELETE /me/cart/items/:variantId` | login | Carrinho do cliente (até 50 itens, 1–10 unidades cada; preço e total do servidor; reserva o estoque por 30 min, até 2 h seguidas; até 100 alterações a cada 10 min) |
 | `GET /admin/customers?cursor=&limit=`, `GET /admin/customers/:id` | `customers:read` | Clientes (a lista sem CPF e telefone) |
-| `PATCH /admin/customers/:id/status` | `customers:write` | Ativa ou desativa (desativar encerra as sessões) |
+| `PATCH /admin/customers/:id/status` | `customers:read` + `customers:write` | Ativa ou desativa (desativar encerra as sessões) |
 | `GET /categories` | público | Árvore de categorias |
-| `GET /products?category=&cursor=&limit=` | público | Vitrine: produtos publicados, com o menor preço |
-| `GET /products/:slug` | público | Produto com opções e variantes à venda |
+| `GET /products?category=&cursor=&limit=` | público | Vitrine: produtos publicados, com o menor preço e se há estoque |
+| `GET /products/:slug` | público | Produto com opções e variantes à venda, cada uma com a situação do estoque |
 | `POST /admin/categories`, `PATCH /admin/categories/:id` | `catalog:write` | Gestão de categorias |
 | `GET/POST /admin/products`, `GET/PATCH /admin/products/:id` | `catalog:write` | Gestão de produtos (inclui rascunhos e arquivados) |
 | `POST /admin/products/:id/{publish,unpublish,archive,restore}` | `catalog:write` | Mudança de status |
 | `POST /admin/products/:id/variants` | `catalog:write` | Nova variante (aceita valor novo de opção existente) |
 | `PATCH /admin/variants/:id`, `POST /admin/variants/:id/{archive,restore}` | `catalog:write` | Preço e status da variante |
+| `GET /admin/inventory/:variantId` | `inventory:read` | Saldo, reservado, disponível e últimos movimentos da variante |
+| `POST /admin/inventory/:variantId/movements` | `inventory:read` + `inventory:write` | Entrada ou ajuste de estoque, com motivo |
 
 As rotas com login ou permissão exigem `Authorization: Bearer <accessToken>`. O papel admin tem todas as permissões; o cliente, só as rotas de login (ver [ARCHITECTURE.md](ARCHITECTURE.md#autorização-rbac-por-permissões)).
 

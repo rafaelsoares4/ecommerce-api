@@ -38,6 +38,11 @@ export interface ProductSummary {
   priceFromCents: number | null;
 }
 
+/** Resumo com os ids das variantes ativas, para a vitrine consultar o estoque. */
+export interface ProductSummaryWithVariants extends ProductSummary {
+  activeVariantIds: string[];
+}
+
 export interface Page<T> {
   items: T[];
   nextCursor: string | null;

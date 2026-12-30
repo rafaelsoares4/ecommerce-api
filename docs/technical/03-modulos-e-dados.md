@@ -62,7 +62,7 @@ A lista completa de rotas está no [README](../../README.md#rotas). Aqui, o que 
 | Rota | Comportamento |
 |---|---|
 | `GET /me/cart` | Carrinho com preços atuais do catálogo; vazio se não existe. |
-| `PUT /me/cart/items/:variantId` | Corpo `{ quantity }` (1–10, nada mais). Define a quantidade (idempotente). Variante indisponível: 422. |
+| `PUT /me/cart/items/:variantId` | Corpo `{ quantity }` (1–10, nada mais). Define a quantidade (idempotente) e reserva o estoque por 30 min, renovados até 2 h seguidas (tirar e pôr não zera; passado o teto, 422 por 30 min). Variante indisponível ou sem estoque: 422. Mais de 100 alterações em 10 min: 429 (sem Redis, o PUT falha). |
 | `DELETE /me/cart/items/:variantId` | 204; 404 se o item não está lá. |
 | `DELETE /me/cart` | Esvazia (204 sempre). |
 
@@ -72,7 +72,22 @@ A lista completa de rotas está no [README](../../README.md#rotas). Aqui, o que 
 - **Mesma resposta 422** para variante inexistente, arquivada ou de rascunho: o `PUT` não revela rascunhos.
 - **Limites**: 1–10 unidades (DTO e CHECK `cart_items_quantity_check`) e até 50 itens diferentes.
 - **Concorrência**: `lockOrCreate` faz `INSERT INTO carts … SELECT … FROM customer_profiles … ON CONFLICT (user_id) DO UPDATE … RETURNING`: cria o carrinho, confere o perfil e trava a linha numa ida ao banco. A contagem de itens vem depois, na mesma transação. Há e2e com 20 pedidos simultâneos para 10 vagas (sem a trava, entram de 12 a 15).
-- **Estoque** ainda não é conferido: entra com o módulo inventory.
+- **Reserva de estoque** na mesma transação do item (`StockReservations.hold`, dono `cart:<userId>`). Cada item traz `reserved` e `reservedUntil`; a resposta traz `hasUnreservedItems`. Tirar o item ou esvaziar solta a reserva.
+
+## inventory (hexagonal)
+
+**Dono de**: `inventory_levels`, `stock_movements`, `stock_reservations`.
+
+| Rota | Comportamento |
+|---|---|
+| `GET /admin/inventory/:variantId` | Físico, reservado no prazo, disponível, situação e os 20 últimos movimentos. Variante sem saldo: tudo 0. Exige `inventory:read`. |
+| `POST /admin/inventory/:variantId/movements` | `{ type: RECEIPT \| ADJUSTMENT, quantity, reason }`. Entrada de 1 a 100.000; ajuste de −100.000 a 100.000, nunca 0; motivo de 1 a 200 caracteres. Ajuste que deixaria o físico negativo: 422. Exige `inventory:read` e `inventory:write`. |
+
+- **Camadas do hexágono**: `domain/stock.ts` (StockLevel, situação, limites, prazo), `application/` (`StockLevels`, `StockReservations` e as portas), `infra/` (repositório Prisma, controller, DTO). O módulo liga as portas: `INVENTORY_REPOSITORY` → `PrismaInventoryRepository`, `UNIT_OF_WORK` → `Transactions`, `CLOCK` → relógio do sistema.
+- **Disponível = físico − reservas no prazo.** Reserva vencida ou solta não conta, mesmo antes de ser apagada; a linha fica 30 min depois do fim, para o teto de 2 h valer a quem tira e põe o item, e `releaseExpired()` apaga depois disso (o job entra com pedidos).
+- **Reservar** trava o saldo (`FOR UPDATE`), soma as reservas dos outros donos e grava se couber. Diminuir sempre pode; aumentar exige caber no físico de agora. Tirar e esvaziar também travam o carrinho primeiro: sem isso, um PUT e um DELETE do mesmo item fechavam deadlock (há e2e). Há e2e que segura os carrinhos de 30 clientes e solta todos de uma vez contra 3 unidades: só 3 passam (sem a trava, passam 10).
+- **Movimentos** só de inclusão (trigger), com autor e saldo final; a soma dos `delta` fecha com o físico (e2e com 15 baixas simultâneas para 10 unidades).
+- **Vitrine**: `StockLevels.statusOf` devolve `IN_STOCK`, `LOW_STOCK` (até 3) ou `OUT_OF_STOCK`, nunca a quantidade.
 
 ## Modelo de dados
 
@@ -91,7 +106,13 @@ erDiagram
   users ||--o| carts : ""
   carts ||--o{ cart_items : ""
   product_variants ||--o{ cart_items : ""
+  product_variants ||--o| inventory_levels : ""
+  inventory_levels ||--o{ stock_movements : ""
+  inventory_levels ||--o{ stock_reservations : ""
+  users ||--o{ stock_movements : "autor"
 ```
+
+O diagrama completo, com colunas, chaves e as regras escritas à mão, está em [schema.dbml](schema.dbml) (abre no [dbdiagram.io](https://dbdiagram.io/d)) e na seção Banco do `index.html`.
 
 | Tabela | Chave | Regras no banco |
 |---|---|---|
@@ -104,6 +125,9 @@ erDiagram
 | `addresses` | `id` | índice único parcial: um `is_default` por `user_id` |
 | `carts` | `user_id` | FK para `users` |
 | `cart_items` | `(user_id, variant_id)` | CHECK `quantity BETWEEN 1 AND 10`; FK para variante com `RESTRICT` |
+| `inventory_levels` | `variant_id` | CHECK `on_hand >= 0` |
+| `stock_movements` | `id` | CHECK `delta <> 0` e entrada positiva; CHECK `on_hand_after >= 0`; trigger recusa UPDATE e DELETE |
+| `stock_reservations` | `(holder, variant_id)` | CHECK `quantity > 0`; CHECK `expires_at <= held_since + 2 h`; índices `(variant_id, expires_at)` e `expires_at` |
 
 ### Migrações
 
@@ -114,5 +138,7 @@ erDiagram
 | `20261213225710_timestamptz` | Datas para `timestamptz(3)` |
 | `20261214021139_identity` | Usuários, tokens, perfis, endereços; CHECK do email e índice parcial do endereço padrão (à mão) |
 | `20261218193430_cart` | Carrinho; CHECK da quantidade (à mão) |
+| `20261218204503_inventory` | Estoque; CHECKs e trigger do histórico só de inclusão (à mão) |
+| `20261218220713_reservation_hold_cap` | `held_since` e CHECK do teto de 2 h da reserva (à mão) |
 
 Migração nova sai de `npm run prisma:migrate -- --create-only --name <nome>`; regra que o schema não expressa (CHECK, índice parcial) é acrescentada à mão no SQL, com um comentário e um e2e que tenta violar a regra.

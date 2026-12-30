@@ -32,7 +32,7 @@ flowchart LR
 | Padrão | Quando | Módulos | Estrutura |
 |---|---|---|---|
 | Camadas | Cadastros e regras simples | catalog, customers, auth, cart | `controller` (HTTP) → `service` (regras e orquestração) → `repository` (Prisma); regras puras em `*-rules.ts`, testadas sem banco; `views` para o formato da resposta |
-| Hexagonal | Regra de negócio rica | inventory, orders, payments (futuros) | `domain/` (TypeScript puro), `application/` (casos de uso e portas), `infra/` (adaptadores) |
+| Hexagonal | Regra de negócio rica | inventory; orders e payments (futuros) | `domain/` (TypeScript puro), `application/` (casos de uso e portas), `infra/` (adaptadores) |
 
 Um módulo escolhe um padrão e segue o modelo inteiro.
 
@@ -55,6 +55,10 @@ export class CartRepository extends CartQueries {   // o injetável
 ```
 
 O service chama `repository.inTransaction(async (tx) => ...)` e usa as mesmas consultas dentro da transação, sem conhecer o Prisma.
+
+### Transação entre módulos
+
+`Transactions` (`src/shared/database/transactions.ts`) implementa a porta `UnitOfWork`. `run(work)` abre uma `prisma.$transaction` e guarda o cliente da transação num `AsyncLocalStorage`; um `run` chamado lá dentro, por qualquer módulo, entra na mesma transação. O carrinho grava o item e o estoque grava a reserva assim, numa conexão só. Abrir uma segunda transação dentro da primeira prenderia duas conexões por requisição e esgotaria o pool com pedidos simultâneos.
 
 ## Ciclo de uma requisição
 
@@ -123,7 +127,7 @@ Os services lançam erros de aplicação, sem depender do Nest. O `ApplicationEr
 
 - **Prisma 7 com driver adapter**: `PrismaService` estende o `PrismaClient` com `PrismaPg` (pool do `pg`), com timeouts de conexão, de statement e de transação ociosa.
 - **Regras garantidas pelo banco**, além do código: `UNIQUE` (slug, SKU, combinação de opções, CPF, email), CHECK (preço ≥ 0, email minúsculo, quantidade do carrinho 1–10) e índice único parcial (um endereço padrão por cliente). Os CHECK e o índice parcial são escritos à mão nas migrações, porque o schema do Prisma não os expressa.
-- **Concorrência**: quando uma regra depende de contar ou ler antes de gravar, a transação trava uma linha antes (`SELECT … FOR UPDATE` no produto ao publicar; `FOR NO KEY UPDATE` no perfil ao mexer em endereços; `INSERT … ON CONFLICT DO UPDATE` no carrinho).
+- **Concorrência**: quando uma regra depende de contar ou ler antes de gravar, a transação trava uma linha antes (`SELECT … FOR UPDATE` no produto ao publicar; `FOR NO KEY UPDATE` no perfil ao mexer em endereços; `INSERT … ON CONFLICT DO UPDATE` no carrinho; `FOR UPDATE` no saldo da variante ao reservar). A baixa de estoque é um UPDATE condicional (`on_hand + delta >= 0`), sem trava prévia.
 - **Ids**: UUID v7 (`uuid(7)`), ordenados pelo tempo; a paginação por cursor usa o próprio id.
 - **Datas**: `timestamptz(3)`.
 

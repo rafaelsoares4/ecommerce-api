@@ -8,7 +8,7 @@ API de e-commerce escrita como projeto de estudo, com qualidade de produção co
 
 | Fase | Conteúdo | Estado |
 |---|---|---|
-| 1. Núcleo | catálogo → clientes e auth → carrinho → estoque → pedidos → pagamentos simulados | catálogo, auth, clientes e carrinho prontos |
+| 1. Núcleo | catálogo → clientes e auth → carrinho → estoque → pedidos → pagamentos simulados | catálogo, auth, clientes, carrinho e estoque prontos |
 | 2. Primeiro serviço distribuído | extrair pagamentos ou estoque para um serviço separado, com RabbitMQ ou Kafka, outbox e saga | não iniciada |
 | 3. Operar em escala | Kubernetes local, OpenTelemetry, teste de carga com k6 | não iniciada |
 
@@ -21,7 +21,8 @@ API de e-commerce escrita como projeto de estudo, com qualidade de produção co
 | 13/12 | Catálogo, RBAC, agente Rev e CI | PR #1 |
 | 14/12 | Auth (JWT + refresh token), perfis e endereços | PR #2 |
 | 14/12 | Manutenção: Node fixado, open handle do Jest, aviso de depreciação do pg | PR #3 |
-| 18/12 | Base de segurança ASVS 5.0 nível 2, endurecimento HTTP, carrinho | `feat/cart` (`8f2c56c`, `15ecb2d`) |
+| 18/12 | Base de segurança ASVS 5.0 nível 2, endurecimento HTTP, carrinho, docs técnicas | PR #4 |
+| 18/12 | Estoque (primeiro módulo hexagonal) com reserva no carrinho | `feat/inventory` |
 
 ## Estrutura de pastas
 
@@ -35,11 +36,12 @@ src/
     customers/             # perfil (/me), endereços, gestão de clientes pelo admin
     catalog/               # categorias, produtos, variantes, vitrine e gestão
     cart/                  # carrinho do cliente
+    inventory/             # estoque (hexagonal): saldo, movimentos, reservas
   shared/
     auth/                  # guards globais, permissões, decorators, access token
     cache/                 # cliente Redis e rate limiter
     config/                # validação do .env (Zod)
-    database/              # PrismaService e tradução de erros do Prisma
+    database/              # PrismaService, transação compartilhada e erros do Prisma
     errors/                # erros de aplicação e o filtro que os converte em HTTP
     http/                  # adaptador e hooks do servidor, pipe Zod, DTOs de parâmetro
     money/                 # Money (centavos inteiros)

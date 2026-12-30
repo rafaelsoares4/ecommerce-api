@@ -48,7 +48,7 @@ Detalhes e fontes: [sources/prisma.md](sources/prisma.md), [sources/postgres.md]
 - [ ] Gravação em mais de uma tabela que precisa ser tudo-ou-nada usa `$transaction(async (tx) => ...)`, e **todas** as chamadas dentro usam `tx`, não o cliente global (erro clássico: P1).
 - [ ] Dentro da transação: nada de chamada HTTP, fila ou espera longa (segura conexão e locks).
 - [ ] Ler-decidir-gravar com concorrência: ou `SELECT ... FOR UPDATE` na linha (como `lockProduct`), ou update condicional atômico (`updateMany` com condição + conferir `count`), ou constraint no banco. Sem nenhum dos três é **P1**.
-- [ ] Locks sempre na mesma ordem entre fluxos (evita deadlock).
+- [ ] Locks sempre na mesma ordem entre fluxos (evita deadlock), **inclusive remoções e limpezas**: um DELETE que trava o filho antes do pai fecha ciclo com o fluxo que trava pai e depois filho.
 - [ ] Nível de isolamento: o padrão é READ COMMITTED. Só subir para SERIALIZABLE com tratamento de retry (erro `P2034`).
 
 ## Conexão (Prisma 7 + adapter-pg)
