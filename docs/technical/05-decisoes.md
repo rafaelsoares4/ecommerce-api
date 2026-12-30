@@ -92,3 +92,22 @@ Cada entrada: data, decisão, contexto, alternativas consideradas e consequênci
 ### D21. Histórico de estoque só de inclusão, garantido no banco (18/12)
 - **Decisão**: `stock_movements` com trigger que recusa UPDATE e DELETE; corrigir é lançar outro ajuste.
 - **Consequências**: a soma dos movimentos sempre explica o saldo; o expurgo futuro de histórico antigo terá de passar pela migração do trigger.
+
+### D22. Frete por UF, com padrão e frete grátis (30/12, decisão do usuário)
+- **Decisão**: valor por UF numa tabela que o admin edita; UF sem valor paga o padrão; acima de um subtotal, grátis.
+- **Alternativas**: valor único; cálculo por transportadora.
+- **Consequências**: funciona sem integração externa; peso e volume não entram na conta.
+
+### D23. O pedido confere o total que o cliente viu (30/12)
+- **Decisão**: `POST /me/orders` recebe `expectedTotalCents` e `Idempotency-Key`; diferença é 409, repetição devolve o mesmo pedido.
+- **Alternativas**: cobrar o preço atual em silêncio; congelar o preço no carrinho.
+- **Consequências**: ninguém paga um valor que não viu, e reenviar por falha de rede não duplica a compra.
+
+### D24. 30 minutos para pagar, cancelamento até o envio (30/12, decisão do usuário)
+- **Decisão**: o pedido segura o estoque por 30 min e vence sozinho. Pago e não enviado, ainda pode ser cancelado, com reembolso pendente.
+- **Consequências**: pagamento que chega depois do prazo é recusado e precisa ser devolvido pelo módulo de pagamentos.
+
+### D25. BullMQ direto, com o Postgres como fonte da verdade (30/12)
+- **Decisão**: a fila só guarda o agendamento; o job procura no banco o que venceu.
+- **Alternativas**: um job com atraso por pedido (perder o Redis perderia o vencimento); `@nestjs/bullmq` (mais uma dependência para dois jobs); `setInterval` (roda em toda instância).
+- **Consequências**: o cancelamento pode atrasar até 1 min, mas o estoque já fica livre no instante do prazo.

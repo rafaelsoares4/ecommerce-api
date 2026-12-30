@@ -4,13 +4,13 @@
 
 | Camada | Onde | Como roda | Hoje |
 |---|---|---|---|
-| Unitários | `src/**/*.spec.ts` | `npm test` (Jest, sem banco) | 131 testes: regras puras (catálogo, carrinho, estoque, CPF, slug, Money), casos de uso das reservas, transação compartilhada, tokens, guards, env |
-| E2E | `test/*.e2e-spec.ts` | `npm run test:e2e` (Testcontainers sobe Postgres 17 e Redis 8 por suíte) | 107 testes em 8 suítes: health, auth, auth com Redis fora do ar, customers, catalog, cart, inventory, servidor HTTP |
+| Unitários | `src/**/*.spec.ts` | `npm test` (Jest, sem banco) | 147 testes: regras puras (catálogo, carrinho, estoque, frete, pedido, CPF, slug, Money), casos de uso das reservas, transação compartilhada, tokens, guards, env |
+| E2E | `test/*.e2e-spec.ts` | `npm run test:e2e` (Testcontainers sobe Postgres 17 e Redis 8 por suíte) | 139 testes em 11 suítes: health, auth, auth com Redis fora do ar, customers, catalog, cart, inventory, checkout, orders, jobs, servidor HTTP |
 
 Regras do projeto:
 
 - Feature entra com teste; bug em fluxo importante entra com teste que reproduz a falha.
-- **O teste precisa falhar quando o código está errado.** Os controles importantes foram conferidos por mutação (tirar o controle e ver o teste falhar): limites de rate limit, falha fechada do Redis, `@IgnoreAccessToken`, `findOptions` na transação, `bodyParser: false`, trava do carrinho, trava do saldo ao reservar, condição do UPDATE de baixa, trava do carrinho ao tirar item (sem ela, deadlock e 500), teto da reserva (também tirando e pondo o item), limite de taxa do carrinho.
+- **O teste precisa falhar quando o código está errado.** Os controles importantes foram conferidos por mutação (tirar o controle e ver o teste falhar): limites de rate limit, falha fechada do Redis, `@IgnoreAccessToken`, `findOptions` na transação, `bodyParser: false`, trava do carrinho, trava do saldo ao reservar, condição do UPDATE de baixa, trava do carrinho ao tirar item (sem ela, deadlock e 500), teto da reserva (também tirando e pondo o item), limite de taxa do carrinho, trava do carrinho no checkout, trava do pedido, ordem das travas de saldo, conferência do total, prazo do pagamento, dono do pedido e teto de pedidos pendentes.
 - **Teste de concorrência** precisa de mais pedidos simultâneos do que vagas, com folga: com 6 pedidos para 1 vaga a corrida não aparecia e o teste passava sem a trava; com 20 para 10, falha nas três rodadas sem ela. Quando nem isso basta, o teste segura uma trava anterior (as linhas dos carrinhos) e solta todos os pedidos de uma vez: o de reservas do estoque pegava a corrida 1 vez em 3 e passou a pegar 3 em 3.
 - **Regra no banco** (CHECK, índice parcial) tem e2e que tenta violá-la direto pelo Prisma.
 - `--throw-deprecation` no e2e: um aviso de depreciação vira falha (pegou o uso concorrente do cliente pg dentro de transação).
@@ -46,9 +46,9 @@ Já feito:
 | Lógica de negócio | Preço e total no servidor, limites por cliente com trava de linha, regras repetidas no banco |
 | HTTP | 64 KiB, só JSON, headers de segurança, `no-store`, `requestTimeout` |
 | Banco | Timeouts de statement e de transação ociosa; SQL cru só com template parametrizado |
-| Dependências | `npm audit --omit=dev` sem vulnerabilidades |
+| Dependências | `npm audit --omit=dev`: em 30/12, 1 alerta alto em `mysql2`, que só vem junto do CLI do `prisma` e não é carregado (o banco é Postgres); a correção sugerida é ir ao Prisma 8 |
 
-Pendente antes do primeiro deploy: log estruturado com eventos de segurança (ASVS 16.3), roles separadas no Postgres, ACL e TLS no Redis, Dockerfile endurecido, limpeza de `refresh_tokens` expirados (job do BullMQ), `trustProxy` e agrupamento IPv6 /64 nos limites por IP. Ao chegar em pagamentos: cheat sheets de webhook e de gateway da OWASP.
+Pendente antes do primeiro deploy: log estruturado com eventos de segurança (ASVS 16.3), roles separadas no Postgres, ACL e TLS no Redis, Dockerfile endurecido, limpeza de `refresh_tokens` expirados (job a criar), `trustProxy` e agrupamento IPv6 /64 nos limites por IP. Ao chegar em pagamentos: cheat sheets de webhook e de gateway da OWASP.
 
 ## Fluxo de trabalho
 

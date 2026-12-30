@@ -2,13 +2,13 @@
 
 ## O projeto
 
-API de e-commerce escrita como projeto de estudo, com qualidade de produção como meta: catálogo com variações, contas de cliente com autenticação, carrinho e, nas próximas etapas, estoque, pedidos e pagamentos simulados. É um **monólito modular** em NestJS: um processo só, dividido em módulos com fronteiras explícitas, para que um módulo possa virar serviço separado sem reescrita.
+API de e-commerce escrita como projeto de estudo, com qualidade de produção como meta: catálogo com variações, contas de cliente com autenticação, carrinho, estoque, frete e pedidos e, na próxima etapa, pagamentos simulados. É um **monólito modular** em NestJS: um processo só, dividido em módulos com fronteiras explícitas, para que um módulo possa virar serviço separado sem reescrita.
 
 ### Roteiro
 
 | Fase | Conteúdo | Estado |
 |---|---|---|
-| 1. Núcleo | catálogo → clientes e auth → carrinho → estoque → pedidos → pagamentos simulados | catálogo, auth, clientes, carrinho e estoque prontos |
+| 1. Núcleo | catálogo → clientes e auth → carrinho → estoque → pedidos → pagamentos simulados | tudo pronto, menos pagamentos |
 | 2. Primeiro serviço distribuído | extrair pagamentos ou estoque para um serviço separado, com RabbitMQ ou Kafka, outbox e saga | não iniciada |
 | 3. Operar em escala | Kubernetes local, OpenTelemetry, teste de carga com k6 | não iniciada |
 
@@ -22,7 +22,8 @@ API de e-commerce escrita como projeto de estudo, com qualidade de produção co
 | 14/12 | Auth (JWT + refresh token), perfis e endereços | PR #2 |
 | 14/12 | Manutenção: Node fixado, open handle do Jest, aviso de depreciação do pg | PR #3 |
 | 18/12 | Base de segurança ASVS 5.0 nível 2, endurecimento HTTP, carrinho, docs técnicas | PR #4 |
-| 18/12 | Estoque (primeiro módulo hexagonal) com reserva no carrinho | `feat/inventory` |
+| 18/12 | Estoque (primeiro módulo hexagonal) com reserva no carrinho | PR #5 |
+| 30/12 | Frete por UF, pedidos e jobs com BullMQ | `feat/orders` |
 
 ## Estrutura de pastas
 
@@ -37,6 +38,9 @@ src/
     catalog/               # categorias, produtos, variantes, vitrine e gestão
     cart/                  # carrinho do cliente
     inventory/             # estoque (hexagonal): saldo, movimentos, reservas
+    shipping/              # frete por UF
+    orders/                # pedidos (hexagonal): checkout, ciclo do pedido
+    jobs/                  # agendamento com BullMQ
   shared/
     auth/                  # guards globais, permissões, decorators, access token
     cache/                 # cliente Redis e rate limiter

@@ -84,10 +84,37 @@ A lista completa de rotas está no [README](../../README.md#rotas). Aqui, o que 
 | `POST /admin/inventory/:variantId/movements` | `{ type: RECEIPT \| ADJUSTMENT, quantity, reason }`. Entrada de 1 a 100.000; ajuste de −100.000 a 100.000, nunca 0; motivo de 1 a 200 caracteres. Ajuste que deixaria o físico negativo: 422. Exige `inventory:read` e `inventory:write`. |
 
 - **Camadas do hexágono**: `domain/stock.ts` (StockLevel, situação, limites, prazo), `application/` (`StockLevels`, `StockReservations` e as portas), `infra/` (repositório Prisma, controller, DTO). O módulo liga as portas: `INVENTORY_REPOSITORY` → `PrismaInventoryRepository`, `UNIT_OF_WORK` → `Transactions`, `CLOCK` → relógio do sistema.
-- **Disponível = físico − reservas no prazo.** Reserva vencida ou solta não conta, mesmo antes de ser apagada; a linha fica 30 min depois do fim, para o teto de 2 h valer a quem tira e põe o item, e `releaseExpired()` apaga depois disso (o job entra com pedidos).
+- **Disponível = físico − reservas no prazo.** Reserva vencida ou solta não conta, mesmo antes de ser apagada; a linha fica 30 min depois do fim, para o teto de 2 h valer a quem tira e põe o item, e `releaseExpired()` apaga depois disso (job a cada 10 min).
 - **Reservar** trava o saldo (`FOR UPDATE`), soma as reservas dos outros donos e grava se couber. Diminuir sempre pode; aumentar exige caber no físico de agora. Tirar e esvaziar também travam o carrinho primeiro: sem isso, um PUT e um DELETE do mesmo item fechavam deadlock (há e2e). Há e2e que segura os carrinhos de 30 clientes e solta todos de uma vez contra 3 unidades: só 3 passam (sem a trava, passam 10).
 - **Movimentos** só de inclusão (trigger), com autor e saldo final; a soma dos `delta` fecha com o físico (e2e com 15 baixas simultâneas para 10 unidades).
 - **Vitrine**: `StockLevels.statusOf` devolve `IN_STOCK`, `LOW_STOCK` (até 3) ou `OUT_OF_STOCK`, nunca a quantidade.
+
+## shipping (camadas)
+
+**Dono de**: `shipping_rates`.
+
+- `ShippingService.quote(uf, subtotal)`: grátis a partir de `SHIPPING_FREE_ABOVE_CENTS`; senão o valor da UF; sem linha, `SHIPPING_DEFAULT_CENTS`. UF com valor 0 é frete zero, não o padrão.
+- O admin lê a tabela com os dois valores da configuração, e define ou tira o valor de uma UF.
+
+## orders (hexagonal)
+
+**Dono de**: `orders`, `order_items`, `order_status_changes`.
+
+| Rota | Comportamento |
+|---|---|
+| `GET /me/checkout?addressId=` | Carrinho com frete e total. Não grava. |
+| `POST /me/orders` | `Idempotency-Key` e `{ addressId, expectedTotalCents }`. 201 com o pedido (o mesmo, se a chave se repete); 409 se o carrinho ou o total mudou; 422 com carrinho vazio, item indisponível, sem estoque ou 3 pedidos aguardando pagamento. |
+| `POST /me/orders/:id/cancel` | Até o envio. Antes de pagar, solta a reserva; depois, devolve ao físico e marca `refundPending`. |
+| `GET /me/orders`, `GET /me/orders/:id` | Só os próprios; o de outro é 404. |
+| `GET /admin/orders`, `GET /admin/orders/:id` | Lista por status, sem endereço; o detalhe traz endereço e autor de cada mudança. |
+| `POST /admin/orders/:id/{ship,deliver,cancel}` | Mudanças de status pela equipe. |
+
+- **`Checkout.place`**: calcula preço e frete, abre a transação, trava o carrinho, confere a chave de novo, confere itens e total, grava o pedido, passa a reserva e esvazia o carrinho.
+- **`OrderLifecycle`**: `confirmPayment`, `cancelOwn`, `cancelByAdmin`, `ship`, `deliver` e `cancelExpired`. Todas travam a linha do pedido antes de ler o status.
+
+## jobs
+
+`MaintenanceJobs` agenda na fila `maintenance`: `cancel-expired-orders` (1 min, até 100 pedidos por vez) e `delete-ended-reservations` (10 min). Falha de um pedido não segura os outros e aparece no log.
 
 ## Modelo de dados
 
@@ -110,6 +137,11 @@ erDiagram
   inventory_levels ||--o{ stock_movements : ""
   inventory_levels ||--o{ stock_reservations : ""
   users ||--o{ stock_movements : "autor"
+  users ||--o{ orders : ""
+  orders ||--o{ order_items : ""
+  product_variants ||--o{ order_items : ""
+  orders ||--o{ order_status_changes : ""
+  users ||--o{ order_status_changes : "autor"
 ```
 
 O diagrama completo, com colunas, chaves e as regras escritas à mão, está em [schema.dbml](schema.dbml) (abre no [dbdiagram.io](https://dbdiagram.io/d)) e na seção Banco do `index.html`.
@@ -126,8 +158,12 @@ O diagrama completo, com colunas, chaves e as regras escritas à mão, está em 
 | `carts` | `user_id` | FK para `users` |
 | `cart_items` | `(user_id, variant_id)` | CHECK `quantity BETWEEN 1 AND 10`; FK para variante com `RESTRICT` |
 | `inventory_levels` | `variant_id` | CHECK `on_hand >= 0` |
-| `stock_movements` | `id` | CHECK `delta <> 0` e entrada positiva; CHECK `on_hand_after >= 0`; trigger recusa UPDATE e DELETE |
+| `stock_movements` | `id` | CHECK do sinal por tipo (entrada e devolução somam, venda subtrai, ajuste não é 0); CHECK `on_hand_after >= 0`; trigger recusa UPDATE e DELETE |
 | `stock_reservations` | `(holder, variant_id)` | CHECK `quantity > 0`; CHECK `expires_at <= held_since + 2 h`; índices `(variant_id, expires_at)` e `expires_at` |
+| `shipping_rates` | `state` | CHECK UF com duas maiúsculas; CHECK `price_cents >= 0` |
+| `orders` | `id` | `(user_id, idempotency_key)` único; CHECK total = subtotal + frete; CHECK `paid_at` e `cancel_reason` coerentes com o status |
+| `order_items` | `(order_id, variant_id)` | CHECK `quantity > 0` e `unit_price_cents >= 0`; FKs com `RESTRICT` |
+| `order_status_changes` | `id` | trigger recusa UPDATE e DELETE |
 
 ### Migrações
 
@@ -140,5 +176,7 @@ O diagrama completo, com colunas, chaves e as regras escritas à mão, está em 
 | `20261218193430_cart` | Carrinho; CHECK da quantidade (à mão) |
 | `20261218204503_inventory` | Estoque; CHECKs e trigger do histórico só de inclusão (à mão) |
 | `20261218220713_reservation_hold_cap` | `held_since` e CHECK do teto de 2 h da reserva (à mão) |
+| `20261230175904_order_movement_types` | Tipos `SALE` e `RETURN` (sozinhos: o Postgres não usa valor novo de enum na transação que o cria) |
+| `20261230175905_orders` | Frete e pedidos; CHECKs e trigger (à mão) |
 
 Migração nova sai de `npm run prisma:migrate -- --create-only --name <nome>`; regra que o schema não expressa (CHECK, índice parcial) é acrescentada à mão no SQL, com um comentário e um e2e que tenta violar a regra.
