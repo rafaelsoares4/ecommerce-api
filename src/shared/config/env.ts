@@ -8,6 +8,12 @@ export const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(3333),
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   REDIS_URL: z.url({ protocol: /^rediss?$/ }),
+  /** Frete de UF sem valor na tabela `shipping_rates`. */
+  SHIPPING_DEFAULT_CENTS: z.coerce.number().int().min(0).max(1_000_000).default(1_990),
+  /** Subtotal a partir do qual o frete é grátis em qualquer UF. */
+  SHIPPING_FREE_ABOVE_CENTS: z.coerce.number().int().min(0).default(29_900),
+  /** Desligado, este processo não agenda nem executa os jobs (só atende HTTP). */
+  JOBS_ENABLED: z.stringbool().default(true),
   // Segredo HMAC dos access tokens (HS256): aleatório, com ao menos 256 bits (OWASP).
   JWT_SECRET: z
     .string()

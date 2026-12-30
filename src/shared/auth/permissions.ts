@@ -8,6 +8,10 @@ export const PERMISSIONS = [
   'customers:write',
   'inventory:read',
   'inventory:write',
+  'orders:read',
+  'orders:write',
+  'shipping:read',
+  'shipping:write',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 

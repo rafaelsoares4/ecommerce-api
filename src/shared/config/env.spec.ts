@@ -10,7 +10,14 @@ describe('validateEnv', () => {
   it('aplica os valores padrão e converte a porta para número', () => {
     const env = validateEnv({ ...valid, PORT: '4000' });
 
-    expect(env).toEqual({ ...valid, NODE_ENV: 'development', PORT: 4000 });
+    expect(env).toEqual({
+      ...valid,
+      NODE_ENV: 'development',
+      PORT: 4000,
+      SHIPPING_DEFAULT_CENTS: 1990,
+      SHIPPING_FREE_ABOVE_CENTS: 29900,
+      JOBS_ENABLED: true,
+    });
   });
 
   it('falha quando falta uma variável obrigatória', () => {

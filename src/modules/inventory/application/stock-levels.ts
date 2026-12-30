@@ -1,10 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { NotFoundError } from '../../../shared/errors/application-errors';
 import {
+  InsufficientStockError,
   NegativeStockError,
+  inLockOrder,
   movementDelta,
   stockStatus,
-  type MovementType,
+  type ManualMovementType,
+  type StockItem,
   type StockStatus,
 } from '../domain/stock';
 import {
@@ -28,10 +31,16 @@ export interface StockLevelView {
 
 export interface RecordMovementInput {
   variantId: string;
-  type: MovementType;
+  type: ManualMovementType;
   quantity: number;
   reason: string;
   actorId: string;
+}
+
+/** Quem causou o movimento e por quê. */
+export interface MovementOrigin {
+  actorId: string;
+  reason: string;
 }
 
 const RECENT_MOVEMENTS = 20;
@@ -68,6 +77,44 @@ export class StockLevels {
       });
     });
     return this.get(input.variantId);
+  }
+
+  /**
+   * Baixa de um pedido pago: tira do físico o que o dono tinha reservado e encerra a reserva.
+   * Recusa se um ajuste deixou o físico abaixo do vendido.
+   */
+  sell(holder: string, items: readonly StockItem[], by: MovementOrigin): Promise<void> {
+    return this.uow.run(async () => {
+      for (const { variantId, quantity } of inLockOrder(items)) {
+        const onHandAfter = await this.repo.applyDelta(variantId, -quantity);
+        if (onHandAfter === null) throw new InsufficientStockError();
+        await this.repo.insertMovement({
+          variantId,
+          type: 'SALE',
+          delta: -quantity,
+          onHandAfter,
+          ...by,
+        });
+      }
+      await this.repo.endReservationsOf(holder, this.clock.now());
+    });
+  }
+
+  /** Devolve ao físico as unidades de um pedido pago e cancelado antes do envio. */
+  restock(items: readonly StockItem[], by: MovementOrigin): Promise<void> {
+    return this.uow.run(async () => {
+      for (const { variantId, quantity } of inLockOrder(items)) {
+        const onHandAfter = await this.repo.applyDelta(variantId, quantity);
+        if (onHandAfter === null) throw new Error(`Variante ${variantId} vendida sem saldo`);
+        await this.repo.insertMovement({
+          variantId,
+          type: 'RETURN',
+          delta: quantity,
+          onHandAfter,
+          ...by,
+        });
+      }
+    });
   }
 
   async get(variantId: string): Promise<StockLevelView> {

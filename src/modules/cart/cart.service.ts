@@ -8,6 +8,7 @@ import {
   assertPurchasable,
   assertRoomForNewItem,
   buildCartView,
+  type CartItemRow,
   type CartView,
 } from './cart-rules';
 import { CartRepository } from './cart.repository';
@@ -64,6 +65,19 @@ export class CartService {
       await tx.setItem(userId, variantId, quantity);
     });
     return this.get(userId);
+  }
+
+  /**
+   * Para o checkout, dentro da transação dele: trava o carrinho e devolve os itens. As escritas
+   * do mesmo cliente esperam o pedido terminar.
+   */
+  async lockForCheckout(userId: string): Promise<CartItemRow[]> {
+    return (await this.cart.lock(userId)) ? this.cart.listItems(userId) : [];
+  }
+
+  /** Esvazia depois de o pedido assumir as reservas (por isso não as solta). */
+  async emptyAfterOrder(userId: string): Promise<void> {
+    await this.cart.clear(userId);
   }
 
   /** Tira o item e solta a reserva dele. Sem carrinho, não há item: 404. */

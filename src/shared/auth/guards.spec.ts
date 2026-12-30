@@ -50,6 +50,10 @@ describe('JwtAuthGuard', () => {
         'customers:write',
         'inventory:read',
         'inventory:write',
+        'orders:read',
+        'orders:write',
+        'shipping:read',
+        'shipping:write',
       ],
     });
   });

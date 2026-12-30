@@ -100,6 +100,7 @@ model ProductVariant {
   optionsKey   String               @map("options_key")
   optionValues VariantOptionValue[]
   cartItems    CartItem[]
+  orderItems   OrderItem[]
   stock        InventoryLevel?
   createdAt    DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
@@ -137,21 +138,23 @@ enum UserStatus {
 }
 
 model User {
-  id            String           @id @default(uuid(7)) @db.Uuid
+  id            String              @id @default(uuid(7)) @db.Uuid
   /// Gravado já normalizado (trim + minúsculas): o @unique vale sem diferenciar maiúsculas.
   /// CHECK na migração 20261214021139_identity.
-  email         String           @unique
+  email         String              @unique
   /// argon2id em formato PHC (algoritmo e parâmetros dentro do próprio hash).
-  passwordHash  String           @map("password_hash")
+  passwordHash  String              @map("password_hash")
   role          UserRole
-  status        UserStatus       @default(ACTIVE)
+  status        UserStatus          @default(ACTIVE)
   profile       CustomerProfile?
   addresses     Address[]
   refreshTokens RefreshToken[]
   cart          Cart?
   stockMoves    StockMovement[]
-  createdAt     DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt     DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+  orders        Order[]
+  orderChanges  OrderStatusChange[]
+  createdAt     DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   @@index([role, id])
   @@map("users")
@@ -245,6 +248,10 @@ model CartItem {
 enum StockMovementType {
   RECEIPT
   ADJUSTMENT
+  /// Baixa de um pedido pago.
+  SALE
+  /// Volta ao físico de um pedido pago e cancelado antes do envio.
+  RETURN
 }
 
 /// Saldo físico de uma variante. Variante sem linha tem estoque 0.
@@ -268,7 +275,7 @@ model StockMovement {
   variantId   String            @map("variant_id") @db.Uuid
   level       InventoryLevel    @relation(fields: [variantId], references: [variantId], onDelete: Restrict)
   type        StockMovementType
-  /// CHECK: diferente de zero, e positivo numa entrada (RECEIPT).
+  /// CHECK: diferente de zero, positivo em RECEIPT e RETURN, negativo em SALE.
   delta       Int
   /// Saldo depois do movimento. CHECK (on_hand_after >= 0).
   onHandAfter Int               @map("on_hand_after")
@@ -281,7 +288,7 @@ model StockMovement {
   @@map("stock_movements")
 }
 
-/// Unidades presas para um dono (hoje, o carrinho: "cart:<userId>") até `expires_at`.
+/// Unidades presas para um dono ("cart:<userId>" ou "order:<id>") até `expires_at`.
 /// Reserva vencida não conta no disponível, mesmo antes de a limpeza apagar a linha.
 model StockReservation {
   holder    String
@@ -300,4 +307,106 @@ model StockReservation {
   @@index([variantId, expiresAt])
   @@index([expiresAt])
   @@map("stock_reservations")
+}
+
+// ---- Frete (módulo shipping) ----------------------------------------------------------------
+
+/// Valor do frete por UF. UF sem linha paga o valor padrão (SHIPPING_DEFAULT_CENTS).
+model ShippingRate {
+  /// Sigla da UF em maiúsculas (CHECK).
+  state      String   @id @db.Char(2)
+  /// CHECK (price_cents >= 0).
+  priceCents Int      @map("price_cents")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("shipping_rates")
+}
+
+// ---- Pedidos (módulo orders) ----------------------------------------------------------------
+
+/// Reembolso pendente = CANCELED com paid_at preenchido (o módulo de pagamentos executa).
+enum OrderStatus {
+  PENDING
+  PAID
+  SHIPPED
+  DELIVERED
+  CANCELED
+}
+
+enum OrderCancelReason {
+  CUSTOMER
+  ADMIN
+  EXPIRED
+}
+
+/// Preço, itens e endereço são cópias do momento da compra: mudar o catálogo ou apagar o
+/// endereço não muda o pedido. CHECK: total = subtotal + frete; pago exige paid_at.
+model Order {
+  id             String              @id @default(uuid(7)) @db.Uuid
+  userId         String              @map("user_id") @db.Uuid
+  user           User                @relation(fields: [userId], references: [id], onDelete: Restrict)
+  status         OrderStatus         @default(PENDING)
+  subtotalCents  BigInt              @map("subtotal_cents")
+  shippingCents  BigInt              @map("shipping_cents")
+  totalCents     BigInt              @map("total_cents")
+  recipient      String
+  zipCode        String              @map("zip_code")
+  street         String
+  number         String
+  complement     String?
+  district       String
+  city           String
+  state          String              @db.Char(2)
+  /// Prazo do pagamento; a reserva de estoque do pedido vence junto.
+  expiresAt      DateTime            @map("expires_at") @db.Timestamptz(3)
+  paidAt         DateTime?           @map("paid_at") @db.Timestamptz(3)
+  cancelReason   OrderCancelReason?  @map("cancel_reason")
+  /// Idempotency-Key do cliente, presa ao corpo original pelo hash.
+  idempotencyKey String              @map("idempotency_key")
+  requestHash    String              @map("request_hash")
+  items          OrderItem[]
+  history        OrderStatusChange[]
+  createdAt      DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([userId, idempotencyKey])
+  @@index([userId, id])
+  @@index([status, id])
+  @@index([status, expiresAt])
+  @@map("orders")
+}
+
+model OrderItem {
+  orderId        String         @map("order_id") @db.Uuid
+  order          Order          @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  variantId      String         @map("variant_id") @db.Uuid
+  variant        ProductVariant @relation(fields: [variantId], references: [id], onDelete: Restrict)
+  sku            String
+  productName    String         @map("product_name")
+  /// Opção → valor escolhido, como estava na compra.
+  selection      Json
+  /// CHECK (unit_price_cents >= 0).
+  unitPriceCents Int            @map("unit_price_cents")
+  /// CHECK (quantity > 0).
+  quantity       Int
+
+  @@id([orderId, variantId])
+  @@index([variantId])
+  @@map("order_items")
+}
+
+/// Histórico só de inclusão das mudanças de status (trigger). Sem autor = o sistema.
+model OrderStatusChange {
+  id         String       @id @default(uuid(7)) @db.Uuid
+  orderId    String       @map("order_id") @db.Uuid
+  order      Order        @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  fromStatus OrderStatus? @map("from_status")
+  toStatus   OrderStatus  @map("to_status")
+  actorId    String?      @map("actor_id") @db.Uuid
+  actor      User?        @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  createdAt  DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([orderId, id])
+  @@map("order_status_changes")
 }

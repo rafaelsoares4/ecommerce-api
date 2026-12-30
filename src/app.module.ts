@@ -7,6 +7,9 @@ import { CatalogModule } from './modules/catalog/catalog.module';
 import { CustomersModule } from './modules/customers/customers.module';
 import { HealthModule } from './modules/health/health.module';
 import { InventoryModule } from './modules/inventory/inventory.module';
+import { JobsModule } from './modules/jobs/jobs.module';
+import { OrdersModule } from './modules/orders/orders.module';
+import { ShippingModule } from './modules/shipping/shipping.module';
 import { AuthzModule } from './shared/auth/auth.module';
 import { RedisModule } from './shared/cache/redis.module';
 import { validateEnv } from './shared/config/env';
@@ -26,6 +29,9 @@ import { AppValidationPipe } from './shared/http/validation';
     InventoryModule,
     CatalogModule,
     CartModule,
+    ShippingModule,
+    OrdersModule,
+    JobsModule,
   ],
   providers: [
     { provide: APP_PIPE, useClass: AppValidationPipe },

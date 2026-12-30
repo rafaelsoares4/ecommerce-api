@@ -1,12 +1,11 @@
 import { Module } from '@nestjs/common';
+import { systemClock } from '../../shared/application/ports';
 import { Transactions } from '../../shared/database/transactions';
-import { CLOCK, INVENTORY_REPOSITORY, UNIT_OF_WORK, type Clock } from './application/ports';
+import { CLOCK, INVENTORY_REPOSITORY, UNIT_OF_WORK } from './application/ports';
 import { StockLevels } from './application/stock-levels';
 import { StockReservations } from './application/stock-reservations';
 import { InventoryAdminController } from './infra/inventory-admin.controller';
 import { PrismaInventoryRepository } from './infra/prisma-inventory.repository';
-
-const systemClock: Clock = { now: () => new Date() };
 
 /**
  * Estoque (hexagonal): domínio puro em `domain/`, casos de uso e portas em `application/`,
@@ -21,11 +20,12 @@ const systemClock: Clock = { now: () => new Date() };
     { provide: UNIT_OF_WORK, useExisting: Transactions },
     { provide: CLOCK, useValue: systemClock },
   ],
-  // Fronteira do módulo: o catálogo lê a situação do estoque, o carrinho reserva.
+  // Fronteira do módulo: o catálogo lê a situação do estoque, o carrinho reserva, o
+  // pedido assume a reserva, dá baixa e devolve.
   exports: [StockLevels, StockReservations],
 })
 export class InventoryModule {}
 
 /** Tipos públicos do estoque, para quem consome os casos de uso exportados. */
 export type { StockStatus } from './domain/stock';
-export { cartHolder } from './domain/stock';
+export { cartHolder, InsufficientStockError, orderHolder } from './domain/stock';

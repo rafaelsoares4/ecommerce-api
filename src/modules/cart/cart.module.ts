@@ -13,5 +13,10 @@ import { CartService } from './cart.service';
   imports: [CatalogModule, InventoryModule],
   controllers: [CartController],
   providers: [CartService, CartRepository],
+  // Fronteira do módulo: o checkout transforma o carrinho em pedido.
+  exports: [CartService],
 })
 export class CartModule {}
+
+/** Tipos públicos do carrinho, para o checkout. */
+export type { CartItemRow, CartView } from './cart-rules';

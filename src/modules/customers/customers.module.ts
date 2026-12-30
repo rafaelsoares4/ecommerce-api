@@ -12,5 +12,7 @@ import { ProfilesService } from './profiles/profiles.service';
   imports: [AuthModule],
   controllers: [MeController, AddressesController, AdminCustomersController],
   providers: [ProfilesService, ProfilesRepository, AddressesService, AddressesRepository],
+  // Fronteira do módulo: o checkout lê o endereço do próprio cliente por aqui.
+  exports: [AddressesService],
 })
 export class CustomersModule {}
