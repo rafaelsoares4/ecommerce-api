@@ -10,7 +10,7 @@ Config: `strict`, `noImplicitOverride`, `noFallthroughCasesInSwitch`, `module: n
 - [ ] Uniões discriminadas e `switch` exaustivo (`const _exhaustive: never = x`) para estados e transições.
 - [ ] Tipos derivados da fonte: `z.infer<typeof schema>`, `Prisma.XGetPayload<...>`, `as const` + `(typeof X)[number]`. Duplicar à mão um tipo que pode ser derivado é P3 (P2 se já divergiu).
 - [ ] `import type` para o que é só tipo (exigência do `isolatedModules`).
-- [ ] Imports relativos sem extensão ou com `.js`, conforme o padrão do arquivo vizinho; nada de `.ts` no import.
+- [ ] Imports relativos sem extensão ou com `.js`, conforme o padrão do arquivo vizinho; na API, nada de `.ts` no import (em `agents/`, o Node roda o TypeScript direto e o import leva `.ts`).
 - [ ] Objeto usado como dicionário de chaves vindas de fora (corpo, query, banco): `Object.hasOwn`, `Map` ou `Object.create(null)`. `key in obj` e `obj[key]` enxergam o protótipo (`constructor`, `toString`).
 
 ## Assíncrono
@@ -26,11 +26,9 @@ Config: `strict`, `noImplicitOverride`, `noFallthroughCasesInSwitch`, `module: n
 - [ ] `catch (error)` trata `error` como `unknown`; não engole erro sem log nem rethrow. `catch {}` vazio é P1 se esconder falha de gravação.
 - [ ] Erros de domínio pelas classes de `shared/errors`, com mensagem em português para o cliente e sem detalhe interno (stack, SQL, nome de tabela).
 
-## Estilo e legibilidade
+## Dados
 
-- Funções pequenas, com nome que diz o que fazem; parâmetros nomeados (objeto) a partir de 3 argumentos ou quando há booleanos.
-- `const` por padrão; sem mutação de argumento recebido.
 - Datas em UTC (`Date`, `timestamptz`). Nada de `new Date('2026-01-01')` sem fuso definido em regra de negócio.
 - Números: centavos são `number` inteiro; `Number.isSafeInteger` nas bordas. Nada de `parseFloat` em dinheiro.
-- Comentários explicam o **porquê** (regra, armadilha), não o que a linha faz. JSDoc curto em funções exportadas não óbvias.
-- Código morto, `console.log` e `TODO` sem contexto não entram.
+
+Nomes, funções, comentários e estrutura: [clean-code.md](clean-code.md).

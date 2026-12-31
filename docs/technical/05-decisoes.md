@@ -111,3 +111,8 @@ Cada entrada: data, decisão, contexto, alternativas consideradas e consequênci
 - **Decisão**: a fila só guarda o agendamento; o job procura no banco o que venceu.
 - **Alternativas**: um job com atraso por pedido (perder o Redis perderia o vencimento); `@nestjs/bullmq` (mais uma dependência para dois jobs); `setInterval` (roda em toda instância).
 - **Consequências**: o cancelamento pode atrasar até 1 min, mas o estoque já fica livre no instante do prazo.
+
+### D26. Iris: um agente com skills, sem fine-tuning (30/12, decisão do usuário)
+- **Decisão**: um agente só, com papel curto, três skills no repositório, só leitura e resposta em formato fixo, rodando pelo Claude Agent SDK num pacote separado (`agents/`).
+- **Alternativas**: fine-tuning (nenhum Claude atual encontrado com essa opção; exigiria hospedar um modelo aberto, e o que ela precisa saber muda toda semana); vários subagentes (mais custo e perda de detalhe); OpenBot como base (acesso total por padrão, licença não comercial).
+- **Consequências**: melhorar a Iris é editar texto versionado e rodar os casos de novo; quem decide e dá nota é o usuário.

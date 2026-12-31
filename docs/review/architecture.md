@@ -46,3 +46,7 @@ Fonte da verdade: [ARCHITECTURE.md](../../ARCHITECTURE.md). Este guia lista o qu
 - Criação responde 201 com o recurso; ação sem corpo responde 204 (`@HttpCode`).
 - Listas paginam por cursor (`{ items, nextCursor }`), com `limit` máximo no DTO. Lista sem limite é P2.
 - Visões separadas para público e admin (`*.views.ts`). Campo interno (custo, status de rascunho, hash, notas) vazando na rota pública é **P1**.
+- `GET` não muda nada. Ação que não é criar, trocar ou apagar é um `POST` em sub-recurso, como as que já existem.
+- Mudança que quebra cliente (campo removido ou renomeado, tipo, status ou `code` de erro) é P2 e precisa estar dita no PR. Acrescentar campo opcional não quebra.
+- 429 leva `Retry-After`; `cache-control` é `no-store`, a não ser em rota pública que declare outro.
+- Rota nova ou alterada entra na lista de rotas do README e na documentação do módulo no mesmo PR.

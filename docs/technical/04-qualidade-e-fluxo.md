@@ -6,6 +6,7 @@
 |---|---|---|---|
 | Unitários | `src/**/*.spec.ts` | `npm test` (Jest, sem banco) | 147 testes: regras puras (catálogo, carrinho, estoque, frete, pedido, CPF, slug, Money), casos de uso das reservas, transação compartilhada, tokens, guards, env |
 | E2E | `test/*.e2e-spec.ts` | `npm run test:e2e` (Testcontainers sobe Postgres 17 e Redis 8 por suíte) | 139 testes em 11 suítes: health, auth, auth com Redis fora do ar, customers, catalog, cart, inventory, checkout, orders, jobs, servidor HTTP |
+| Agentes | `agents/test/*.test.ts` | `npm --prefix agents test` (node:test, sem chamar o modelo) | 68 testes: barreira de leitura, opções do SDK, evidência, memória das decisões, comandos, notas |
 
 Regras do projeto:
 
@@ -24,13 +25,14 @@ Regras do projeto:
 |---|---|---|
 | Typecheck, lint, formatação e unitários | `npm ci` (4 min), `typecheck`, `lint`, `prettier --check`, `npm test` | 10 min |
 | e2e (Postgres e Redis reais via Testcontainers) | `npm ci` (4 min), `npm run test:e2e` | 15 min |
+| Agentes | em `agents/`: `npm ci` (4 min), `typecheck`, `lint`, `format:check`, `npm test`; não chama o modelo | 10 min |
 
 - Actions fixadas por SHA.
 - O `npm ci` tem timeout próprio de 4 min por causa de um travamento intermitente do npm 11.19 no runner (14/12, sem causa no log; `--loglevel=verbose` ligado para investigar uma recaída).
 
 ## Ruleset da main
 
-Ruleset do GitHub (id 29444935), sem bypass: proibido apagar a branch e fazer force push; PR obrigatório (0 aprovações, conversas resolvidas); os dois jobs do CI obrigatórios, com a branch atualizada com a main. Renomear um job exige atualizar o ruleset.
+Ruleset do GitHub (id 29444935), sem bypass: proibido apagar a branch e fazer force push; PR obrigatório (0 aprovações, conversas resolvidas); os jobs de verificações e de e2e obrigatórios (o dos agentes não), com a branch atualizada com a main. Renomear um job exige atualizar o ruleset.
 
 ## Segurança
 
@@ -67,15 +69,11 @@ flowchart LR
 ```
 
 - **Branches**: `chore/*`, `feat/*`; nunca direto na main (o ruleset impede).
-- **Rev** (`.claude/agents/rev.md`): revisor de código que roda antes de cada commit. Lê o ARCHITECTURE.md e os guias de `docs/review/`, roda typecheck, lint, prettier, unitários e e2e, e devolve P1/P2/P3 com veredito. P1 bloqueia; P2 é corrigido ou justificado por escrito. Não edita código.
+- **Rev** (`.claude/agents/rev.md`): revisor de código que roda antes de cada commit. Lê o ARCHITECTURE.md e os guias de `docs/review/`, roda typecheck, lint, prettier, unitários e e2e, tenta derrubar cada ponto antes de relatar e devolve P1/P2/P3 com risco e veredito. P1 bloqueia; P2 é corrigido ou justificado por escrito. Não edita código.
 - **security-audit** (skill, modo diff review): revisão de segurança da mudança quando ela toca auth, tokens, pagamentos ou dados pessoais.
 - **Base do Rev**: stack nova ou troca de versão minor/major atualiza o resumo em `docs/review/sources/` e o guia correspondente no mesmo commit.
 - **Commits**: em inglês, `tipo(escopo): resumo`, com o email noreply do GitHub (por `includeIf` em `~/Local/Estudos/`); só com aprovação explícita do usuário. Código, comentários e documentação em português.
 
-## Agentes (planejado)
+## Agentes
 
-O usuário lidera e decide; os agentes assessoram.
-
-- **Rev** (ativo): saúde do código e boas práticas, antes de cada commit.
-- **Iris** (planejada, a construir agora que o estoque está pronto): olhar de produto, ideias de features e regras de negócio.
-- **Execução fora do app** (em estudo): Claude Agent SDK em script e no CI, com traces e avaliações no Langfuse. Lições viram propostas revisadas pelo usuário e versionadas no git.
+Rev e Iris: papéis, limites, avaliação e como rodar em [06-agentes.md](06-agentes.md). Para estudar e melhorar: [07-estudo-agentes.md](07-estudo-agentes.md).

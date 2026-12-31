@@ -24,6 +24,7 @@
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "admin:create": "nest build && node dist/cli/create-admin.js",
+    "iris": "node agents/src/cli.ts",
     "postinstall": "prisma generate"
   },
   "jest": {

@@ -21,6 +21,7 @@ Setup: generator `prisma-client` com saída em `src/generated/prisma` (fora do g
 - [ ] Regra que o Prisma não expressa (CHECK, índice parcial, `citext`, trigger) vai em SQL na migração, com comentário no schema apontando para ela.
 - [ ] Converter `timestamp` em `timestamptz` numa coluna com dados: a migração gerada não tem `USING`, e o Postgres leria os valores no fuso da sessão. Editar para `USING col AT TIME ZONE 'UTC'` (ver `20261213225710_timestamptz`).
 - [ ] Migração destrutiva (drop de coluna, mudança de tipo, `NOT NULL` em tabela com dados) tem plano: default, backfill ou duas etapas. P2 sem isso.
+- [ ] Índice novo em tabela que já é grande e está em uso: `CREATE INDEX` comum bloqueia as gravações até terminar. Usar `CONCURRENTLY`, sozinho numa migração, porque não roda dentro de transação. Hoje não há tabela assim; antes do primeiro uso, testar com o `prisma migrate deploy` e registrar a fonte em `sources/`.
 - [ ] Nada de `prisma migrate reset` ou `db push` como fluxo; `db push` não gera histórico.
 
 ## Consultas
@@ -31,6 +32,12 @@ Setup: generator `prisma-client` com saída em `src/generated/prisma` (fora do g
 - [ ] `findUnique`/`findFirst` que pode voltar `null` é tratado (`NotFoundError`), não `!`.
 - [ ] `findUniqueOrThrow` só quando o "não existe" é bug interno; para entrada do usuário, preferir `null` → `NotFoundError` (o erro do Prisma viraria 500).
 - [ ] Filtro de dono (`where: { id, customerId }`) na própria consulta para autorização por recurso. Buscar por id e conferir o dono depois é aceitável, mas sem esquecer nenhum caminho.
+
+## Índice que serve à consulta
+
+- [ ] Índice composto começa pelas colunas filtradas por igualdade; a de intervalo ou ordenação vem depois.
+- [ ] O filtro não anula o índice: função na coluna (`lower(email)`), `LIKE '%x'` ou conversão de tipo precisam de índice próprio ou de dado já normalizado.
+- [ ] Índice que nenhuma consulta usa só encarece a gravação: P3.
 
 ## SQL cru
 
