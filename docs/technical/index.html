@@ -97,9 +97,9 @@ pre.dbml{background:var(--panel);border:1px solid var(--line);border-radius:6px;
 
 <header class="hero" id="inicio">
 <div class="l">
-<span class="tag">Estado em 30/12/2026 · branch feat/orders</span>
+<span class="tag">Estado em 31/12/2026 · branch feat/payments</span>
 <h1>ecommerce-api: um monólito modular pronto para virar serviços</h1>
-<p>API de e-commerce em TypeScript com NestJS 11, Fastify 5, Prisma 7, PostgreSQL 17 e Redis. Catálogo, contas, clientes, carrinho, estoque, frete e pedidos estão prontos; pagamentos vêm a seguir.</p>
+<p>API de e-commerce em TypeScript com NestJS 11, Fastify 5, Prisma 7, PostgreSQL 17 e Redis. Catálogo, contas, clientes, carrinho, estoque, frete, pedidos e pagamentos por Pix (gateway simulado) estão prontos.</p>
 <p>As regras vivem no código e também no banco. Toda entrada passa por um schema Zod. O alvo de segurança é o OWASP ASVS 5.0 nível 2.</p>
 </div>
 <div class="r" aria-label="Diagrama de módulos">
@@ -119,10 +119,11 @@ pre.dbml{background:var(--panel);border:1px solid var(--line);border-radius:6px;
 <rect x="216" y="160" width="88" height="40" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><text x="260" y="185" text-anchor="middle" fill="currentColor">customers</text>
 <rect x="314" y="160" width="88" height="40" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><text x="358" y="185" text-anchor="middle" fill="currentColor">catalog</text>
 <rect x="412" y="160" width="88" height="40" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><text x="456" y="185" text-anchor="middle" fill="currentColor">cart</text>
-<rect x="20" y="210" width="112" height="40" rx="6" fill="currentColor" stroke="currentColor" stroke-width="2"/><text x="76" y="235" text-anchor="middle" fill="var(--con)">shipping</text>
-<rect x="143" y="210" width="112" height="40" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><text x="199" y="235" text-anchor="middle" fill="currentColor">inventory</text>
-<rect x="265" y="210" width="112" height="40" rx="6" fill="currentColor" stroke="currentColor" stroke-width="2"/><text x="321" y="235" text-anchor="middle" fill="var(--con)">orders</text>
-<rect x="388" y="210" width="112" height="40" rx="6" fill="currentColor" stroke="currentColor" stroke-width="2"/><text x="444" y="235" text-anchor="middle" fill="var(--con)">jobs</text>
+<rect x="20" y="210" width="88" height="40" rx="6" fill="currentColor" stroke="currentColor" stroke-width="2"/><text x="64" y="235" text-anchor="middle" fill="var(--con)">shipping</text>
+<rect x="118" y="210" width="88" height="40" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><text x="162" y="235" text-anchor="middle" fill="currentColor">inventory</text>
+<rect x="216" y="210" width="88" height="40" rx="6" fill="currentColor" stroke="currentColor" stroke-width="2"/><text x="260" y="235" text-anchor="middle" fill="var(--con)">orders</text>
+<rect x="314" y="210" width="88" height="40" rx="6" fill="currentColor" stroke="currentColor" stroke-width="2"/><text x="358" y="235" text-anchor="middle" fill="var(--con)">payments</text>
+<rect x="412" y="210" width="88" height="40" rx="6" fill="currentColor" stroke="currentColor" stroke-width="2"/><text x="456" y="235" text-anchor="middle" fill="var(--con)">jobs</text>
 </g>
 <g stroke="currentColor" stroke-width="1.5" stroke-dasharray="4 4"><line x1="140" y1="252" x2="140" y2="318"/><line x1="320" y1="252" x2="320" y2="318"/><line x1="446" y1="252" x2="446" y2="318"/></g>
 <rect x="40" y="320" width="200" height="60" rx="30" fill="none" stroke="currentColor" stroke-width="2.5"/><text x="140" y="346" text-anchor="middle" font-weight="800" font-size="16">PostgreSQL 17</text><text x="140" y="364" text-anchor="middle" font-size="12">Prisma 7 · CHECK · travas</text>
@@ -136,11 +137,11 @@ pre.dbml{background:var(--panel);border:1px solid var(--line);border-radius:6px;
 <section class="band" aria-label="Números">
 <div class="in">
 <div class="stats">
-<div><b>9</b><span>módulos no ar</span></div>
-<div><b>50</b><span>rotas HTTP</span></div>
-<div><b>152</b><span>testes unitários</span></div>
-<div><b>141</b><span>testes e2e em 11 suítes</span></div>
-<div><b>25</b><span>decisões registradas</span></div>
+<div><b>10</b><span>módulos no ar</span></div>
+<div><b>54</b><span>rotas HTTP</span></div>
+<div><b>205</b><span>testes unitários</span></div>
+<div><b>168</b><span>testes e2e em 12 suítes</span></div>
+<div><b>28</b><span>decisões registradas</span></div>
 <div><b>1</b><span>alerta alto do npm audit, no CLI do Prisma (não carregado pela API)</span></div>
 </div>
 <div class="paths">
@@ -169,7 +170,7 @@ pre.dbml{background:var(--panel);border:1px solid var(--line);border-radius:6px;
 <thead><tr><th>Padrão</th><th>Quando</th><th>Módulos</th></tr></thead>
 <tbody>
 <tr><td>Camadas</td><td>Cadastros e regras simples: controller → service → repository, regras puras em <code>*-rules.ts</code></td><td>catalog, customers, auth, cart, shipping</td></tr>
-<tr><td>Hexagonal</td><td>Regra rica: <code>domain/</code>, <code>application/</code>, <code>infra/</code></td><td>inventory e orders; payments (futuro)</td></tr>
+<tr><td>Hexagonal</td><td>Regra rica: <code>domain/</code>, <code>application/</code>, <code>infra/</code></td><td>inventory, orders e payments</td></tr>
 </tbody>
 </table>
 </div>
@@ -524,6 +525,7 @@ Table orders {
   state char(2) [not null]
   expires_at timestamptz [not null, note: 'prazo do pagamento: 30 min']
   paid_at timestamptz [note: 'CHECK: nulo em PENDING, preenchido em PAID, SHIPPED e DELIVERED']
+  refunded_at timestamptz [note: 'CHECK: só em CANCELED com paid_at']
   cancel_reason "OrderCancelReason" [note: 'CHECK: preenchido se e só se CANCELED']
   idempotency_key text [not null]
   request_hash text [not null]
@@ -536,7 +538,7 @@ Table orders {
     (status, id)
     (status, expires_at)
   }
-  Note: 'Endereço e valores são cópias da compra. Reembolso pendente = CANCELED com paid_at.'
+  Note: 'Endereço e valores são cópias da compra. Reembolso pendente = CANCELED com paid_at e sem refunded_at.'
 }
 
 Table order_items {
@@ -566,6 +568,56 @@ Table order_status_changes {
     (order_id, id)
   }
   Note: 'Só de inclusão: trigger order_status_changes_append_only recusa UPDATE e DELETE.'
+}
+
+// ---- payments -------------------------------------------------------------------------------
+
+Enum "PaymentStatus" {
+  PENDING
+  PAID
+  EXPIRED
+  REFUND_PENDING
+  REFUNDED
+  UNDER_REVIEW
+}
+
+Enum "RefundReason" {
+  ORDER_CANCELED
+  PAYMENT_REFUSED
+}
+
+Table payments {
+  id uuid [pk]
+  order_id uuid [not null, unique, ref: - orders.id, note: 'ON DELETE RESTRICT']
+  status "PaymentStatus" [not null, default: 'PENDING']
+  amount_cents bigint [not null, note: 'CHECK (amount_cents &gt; 0); cópia do total do pedido']
+  gateway_charge_id text [unique, note: 'nulo até o gateway responder']
+  pix_code text
+  expires_at timestamptz [not null, note: '1 min antes do prazo do pedido']
+  paid_at timestamptz [note: 'CHECK: nulo em PENDING e EXPIRED, livre em UNDER_REVIEW, preenchido nos outros']
+  refund_reason "RefundReason" [note: 'CHECK: preenchido se e só se REFUND_PENDING ou REFUNDED']
+  refunded_at timestamptz [note: 'CHECK: preenchido se e só se REFUNDED']
+  next_check_at timestamptz [note: 'próxima consulta ao gateway; o webhook adianta']
+  attempts int [not null, default: 0, note: 'CHECK (attempts &gt;= 0)']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null]
+
+  indexes {
+    next_check_at
+    (status, id)
+  }
+}
+
+Table payment_events {
+  id text [pk, note: 'id do evento no gateway']
+  type text [not null]
+  gateway_charge_id text [not null]
+  payment_id uuid [ref: &gt; payments.id, note: 'nulo = referência desconhecida; ON DELETE RESTRICT']
+  received_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    payment_id
+  }
 }
 
 // ---- grupos (um por módulo dono) ------------------------------------------------------------
@@ -608,6 +660,11 @@ TableGroup orders {
   orders
   order_items
   order_status_changes
+}
+
+TableGroup payments {
+  payments
+  payment_events
 }
 </pre>
 </div>
@@ -711,7 +768,8 @@ const mods=[
 ['inventory','inventory_levels, stock_movements, stock_reservations','Hexagonal. Entradas e ajustes com motivo e autor, histórico só de inclusão, reservas com trava do saldo e teto de 2 h; a vitrine vê só a situação.'],
 ['shipping','shipping_rates','Camadas. Frete por UF, com valor padrão e frete grátis a partir de um subtotal.'],
 ['orders','orders, order_items, order_status_changes','Hexagonal. Checkout idempotente que confere o total visto, 30 min para pagar, cancelamento até o envio e histórico só de inclusão.'],
-['jobs','nenhuma','BullMQ. Cancela pedidos vencidos e apaga reservas acabadas.']
+['payments','payments, payment_events','Hexagonal. Pix pelo gateway simulado, webhook assinado, conciliação que cobre aviso perdido e reembolso automático.'],
+['jobs','nenhuma','BullMQ. Cancela pedidos vencidos, apaga reservas acabadas e concilia pagamentos.']
 ];
 $('modcards').innerHTML=mods.map(([n,t,d])=>`<div class="card"><h3>${n}</h3><span class="v">${t}</span><p>${d}</p></div>`).join('');
 
@@ -731,14 +789,16 @@ const tables=[
 ['shipping_rates','state','CHECK UF e preço ≥ 0'],
 ['orders','id','chave de idempotência única por cliente; CHECK total = subtotal + frete; status coerente'],
 ['order_items','(order_id, variant_id)','CHECK quantidade > 0'],
-['order_status_changes','id','trigger: só inclusão']
+['order_status_changes','id','trigger: só inclusão'],
+['payments','id','uma por pedido; CHECK valor &gt; 0; datas e motivo coerentes com o status'],
+['payment_events','id do gateway','a chave recusa evento repetido']
 ];
 $('tables').innerHTML=tables.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('');
 
-const migs=[['13/12','catalog','Catálogo'],['13/12','variant_price_check','CHECK do preço'],['13/12','timestamptz','Datas em timestamptz(3)'],['14/12','identity','Usuários, tokens, perfis, endereços'],['18/12','cart','Carrinho e CHECK da quantidade'],['18/12','inventory','Estoque, CHECKs e trigger do histórico'],['18/12','reservation_hold_cap','Teto de 2 h da reserva'],['30/12','order_movement_types','Tipos SALE e RETURN'],['30/12','orders','Frete, pedidos, CHECKs e trigger']];
+const migs=[['13/12','catalog','Catálogo'],['13/12','variant_price_check','CHECK do preço'],['13/12','timestamptz','Datas em timestamptz(3)'],['14/12','identity','Usuários, tokens, perfis, endereços'],['18/12','cart','Carrinho e CHECK da quantidade'],['18/12','inventory','Estoque, CHECKs e trigger do histórico'],['18/12','reservation_hold_cap','Teto de 2 h da reserva'],['30/12','order_movement_types','Tipos SALE e RETURN'],['30/12','orders','Frete, pedidos, CHECKs e trigger'],['31/12','payments','Cobranças, eventos e reembolso']];
 $('migs').innerHTML=migs.map(([d,n,t])=>`<div class="row"><span class="d">${d}</span><div><h3>${n}</h3><p>${t}</p></div></div>`).join('');
 
-const suites=[['catalog',32],['auth',21],['customers',16],['inventory',18],['checkout',15],['cart',12],['orders',13],['servidor HTTP',5],['jobs',4],['health',2],['auth com Redis fora',1]];
+const suites=[['catalog',32],['payments',27],['auth',21],['customers',16],['inventory',18],['checkout',15],['cart',12],['orders',13],['servidor HTTP',5],['jobs',4],['health',2],['auth com Redis fora',1]];
 $('bars').innerHTML=suites.map(([n,v])=>`<div><span>${n}</span><i style="width:${v/32*100}%"></i><b>${v}</b></div>`).join('');
 
 const done=[
@@ -750,7 +810,7 @@ const done=[
 ['Banco','Timeouts de statement e de transação ociosa; SQL só parametrizado']
 ];
 $('secdone').innerHTML=done.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('');
-$('secpend').innerHTML=['Log estruturado com eventos de segurança (ASVS 16.3)','Roles separadas no Postgres','ACL e TLS no Redis','Dockerfile endurecido','Limpeza de refresh_tokens expirados','trustProxy e agrupamento IPv6 /64','Cheat sheets de webhook e gateway (pagamentos)'].map(t=>`<li>${t}</li>`).join('');
+$('secpend').innerHTML=['Log estruturado com eventos de segurança (ASVS 16.3)','Roles separadas no Postgres','ACL e TLS no Redis','Dockerfile endurecido','Limpeza de refresh_tokens expirados','trustProxy e agrupamento IPv6 /64','Limpeza de payment_events antigos'].map(t=>`<li>${t}</li>`).join('');
 
 const adrs=[
 ['12/12','D1','Monólito modular em NestJS','Fronteiras por exports; extrair um módulo depois é trocar a chamada por mensagem.','arq',0],
@@ -777,7 +837,10 @@ const adrs=[
 ['30/12','D22','Frete por UF, com padrão e frete grátis','Tabela que o admin edita, sem integração externa.','dados',1],
 ['30/12','D23','O pedido confere o total que o cliente viu','Diferença é 409; repetir a chave devolve o mesmo pedido.','dados',0],
 ['30/12','D24','30 minutos para pagar, cancelar até o envio','Pedido vencido solta o estoque sozinho.','dados',1],
-['30/12','D25','BullMQ com o Postgres como fonte da verdade','A fila só guarda o agendamento.','arq',0]
+['30/12','D25','BullMQ com o Postgres como fonte da verdade','A fila só guarda o agendamento.','arq',0],
+['31/12','D26','O webhook avisa, o gateway decide','O aviso adianta uma consulta; quem confirma é a resposta do gateway.','arq',0],
+['31/12','D27','Gateway simulado como outro programa','A API fala com ele por HTTP, e ele falha de propósito.','arq',1],
+['31/12','D28','Reembolso automático e total','Pago e cancelado, ou pago tarde demais: o dinheiro volta sozinho.','dados',1]
 ];
 const draw=f=>{$('adrs').innerHTML=adrs.filter(a=>f==='all'||a[4]===f).slice().reverse().map(([d,id,t,c,,u])=>`<div class="row"><span class="d">${d}</span><div><h3>${id}. ${t}${u?'<span class="who">decisão do usuário</span>':''}</h3><p>${c}</p></div></div>`).join('')};
 draw('all');
@@ -785,7 +848,7 @@ document.querySelectorAll('.filters button').forEach(b=>b.addEventListener('clic
 
 const W=180,HH=26,RH=19;
 const groups=[
-['catalog',20,30,440,640],['cart',480,30,220,270],['inventory',480,330,220,450],['auth',740,30,220,290],['customers',740,350,220,330],['shipping',20,690,440,110],['orders',480,800,480,330]
+['catalog',20,30,440,640],['cart',480,30,220,270],['inventory',480,330,220,450],['auth',740,30,220,290],['customers',740,350,220,330],['shipping',20,690,440,110],['orders',480,800,480,330],['payments',20,820,440,240]
 ];
 const T={
 categories:[40,70,[['id','PK'],['parent_id','FK'],['slug','UQ']]],
@@ -806,7 +869,9 @@ addresses:[760,500,[['id','PK'],['user_id','FK'],['is_default','1 por cliente']]
 shipping_rates:[40,730,[['state','PK'],['price_cents','≥ 0']]],
 orders:[500,840,[['id','PK'],['user_id','FK'],['status',''],['total_cents','= soma'],['expires_at','30 min'],['paid_at',''],['idempotency_key','UQ']]],
 order_items:[760,840,[['order_id','PK FK'],['variant_id','PK FK'],['unit_price_cents','≥ 0'],['quantity','> 0']]],
-order_status_changes:[760,990,[['id','PK'],['order_id','FK'],['actor_id','FK'],['to_status','']]]
+order_status_changes:[760,990,[['id','PK'],['order_id','FK'],['actor_id','FK'],['to_status','']]],
+payments:[250,860,[['id','PK'],['order_id','UQ FK'],['status',''],['amount_cents','> 0'],['gateway_charge_id','UQ'],['next_check_at','']]],
+payment_events:[40,860,[['id','PK'],['payment_id','FK'],['type','']]]
 };
 const refs=[
 ['products','categories','N'],['product_options','products','N'],['option_values','product_options','N'],
@@ -814,7 +879,8 @@ const refs=[
 ['cart_items','carts','N'],['cart_items','product_variants','N'],['carts','users','1'],
 ['inventory_levels','product_variants','1'],['stock_movements','inventory_levels','N'],['stock_movements','users','N'],
 ['stock_reservations','inventory_levels','N'],['refresh_tokens','users','N'],['customer_profiles','users','1'],['addresses','users','N'],
-['orders','users','N'],['order_items','orders','N'],['order_items','product_variants','N'],['order_status_changes','orders','N'],['order_status_changes','users','N']
+['orders','users','N'],['order_items','orders','N'],['order_items','product_variants','N'],['order_status_changes','orders','N'],['order_status_changes','users','N'],
+['payments','orders','1'],['payment_events','payments','N']
 ];
 const h=n=>HH+T[n][2].length*RH;
 const esc=t=>String(t).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'})[c]);
@@ -826,7 +892,7 @@ const path=(a,b)=>{const [ax,ay]=T[a],[bx,by]=T[b];const ya=ay+h(a)/2,yb=by+h(b)
 g+=refs.map(([a,b,c])=>{const [d,lx,ly,tx,ty]=path(a,b);return `<path d="${d}" fill="none" stroke="var(--em)" stroke-width="1.6"/><text x="${lx}" y="${ly}" font-size="12" font-weight="700" fill="var(--emd)">${c}</text><text x="${tx}" y="${ty}" font-size="12" font-weight="700" fill="var(--emd)">1</text>`}).join('');
 g+=`<path d="M${T.categories[0]+W} ${T.categories[1]+HH+RH*1.5} h22 v-${RH} h-22" fill="none" stroke="var(--em)" stroke-width="1.6"/>`;
 g+=Object.entries(T).map(([n,[x,y,cols]])=>`<g><rect x="${x}" y="${y}" width="${W}" height="${h(n)}" rx="5" fill="var(--bg)" stroke="var(--ink)" stroke-width="1.5"/><rect x="${x}" y="${y}" width="${W}" height="${HH}" rx="5" fill="var(--ink)"/><text x="${x+10}" y="${y+17}" font-size="13" font-weight="700" fill="var(--bg)">${esc(n)}</text>`+cols.map(([c,k],i)=>`<text x="${x+10}" y="${y+HH+14+i*RH}" font-size="12.5" font-weight="${k.includes('PK')?700:400}" fill="var(--ink)">${esc(c)}</text><text x="${x+W-10}" y="${y+HH+14+i*RH}" font-size="11.5" text-anchor="end" font-weight="700" fill="${k.includes('FK')?'var(--emd)':'var(--soft)'}">${esc(k)}</text>`).join('')+`</g>`).join('');
-$('er').innerHTML=`<svg viewBox="0 0 980 1150" role="img" aria-label="Tabelas agrupadas por módulo: catalog, cart, inventory, auth, customers, shipping e orders, com as relações entre elas">${g}</svg>`;
+$('er').innerHTML=`<svg viewBox="0 0 980 1150" role="img" aria-label="Tabelas agrupadas por módulo: catalog, cart, inventory, auth, customers, shipping, orders e payments, com as relações entre elas">${g}</svg>`;
 $('copydbml').addEventListener('click',async e=>{try{await navigator.clipboard.writeText($('dbml').textContent);e.target.textContent='Copiado'}catch{e.target.textContent='Selecione e copie'}setTimeout(()=>e.target.textContent='Copiar DBML',2000)});
 }
 </script>

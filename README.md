@@ -24,6 +24,24 @@ curl http://localhost:3333/health
 # {"status":"ok","checks":{"database":"up","redis":"up"}}
 ```
 
+### Pagamentos
+
+A API não sobe sem estas variáveis no `.env`:
+
+```bash
+PAYMENT_GATEWAY_URL=http://127.0.0.1:3334
+PAYMENT_GATEWAY_API_KEY=   # openssl rand -hex 32
+PAYMENT_WEBHOOK_SECRETS=   # openssl rand -hex 32; na troca, novo,antigo
+```
+
+O gateway é simulado e roda à parte, com o mesmo `.env`: `npm run gateway`. O código devolvido por `POST /me/orders/:id/payment` se paga nele:
+
+```bash
+curl localhost:3334/simulator/pay -H 'content-type: application/json' -d '{"pixCode":"PIX-SIMULADO-..."}'
+```
+
+`PUT /simulator/faults` simula problemas: `failNext`, `loseNextResponses`, `delayMs` e `webhookCopies` (0 perde os avisos). As cobranças ficam em memória e somem quando ele para.
+
 ## Rotas
 
 | Rota | Acesso | O que faz |
@@ -40,6 +58,8 @@ curl http://localhost:3333/health
 | `POST /me/orders` | login | Fecha o pedido com o total visto na prévia; exige `Idempotency-Key`; 30 min para pagar |
 | `GET /me/orders?cursor=&limit=`, `GET /me/orders/:id` | login | Pedidos do cliente |
 | `POST /me/orders/:id/cancel` | login | Cancela até o envio |
+| `POST /me/orders/:id/payment` | login | Pix do pedido (cria na primeira vez, depois devolve o mesmo) |
+| `GET /me/orders/:id/payment` | login | Situação do pagamento e do reembolso |
 | `GET /admin/customers?cursor=&limit=`, `GET /admin/customers/:id` | `customers:read` | Clientes (a lista sem CPF e telefone) |
 | `PATCH /admin/customers/:id/status` | `customers:read` + `customers:write` | Ativa ou desativa (desativar encerra as sessões) |
 | `GET /categories` | público | Árvore de categorias |
@@ -56,6 +76,8 @@ curl http://localhost:3333/health
 | `PUT/DELETE /admin/shipping/rates/:state` | `shipping:read` + `shipping:write` | Define ou tira o valor de uma UF |
 | `GET /admin/orders?status=&cursor=&limit=`, `GET /admin/orders/:id` | `orders:read` | Pedidos (a lista sem endereço) |
 | `POST /admin/orders/:id/{ship,deliver,cancel}` | `orders:read` + `orders:write` | Envio, entrega e cancelamento |
+| `GET /admin/payments?status=&cursor=&limit=` | `payments:read` | Cobranças, com as que estão em análise ou com reembolso parado |
+| `POST /webhooks/payments` | assinatura | Avisos do gateway de pagamento |
 
 As rotas com login ou permissão exigem `Authorization: Bearer <accessToken>`. O papel admin tem todas as permissões; o cliente, só as rotas de login (ver [ARCHITECTURE.md](ARCHITECTURE.md#autorização-rbac-por-permissões)).
 
@@ -86,6 +108,7 @@ Cada PR e cada push na `main` rodam o `.github/workflows/ci.yml`: typecheck, lin
 | `npm run db:up` / `npm run db:down` | Sobe e derruba o Postgres e o Redis do `docker-compose.yml` |
 | `npm run prisma:migrate` | Cria e aplica uma migração a partir do `prisma/schema.prisma` |
 | `npm run iris -- "pergunta"` | Pergunta à Iris, a conselheira de produto (antes, `npm --prefix agents ci`; ver [agentes](docs/agents/README.md)) |
+| `npm run gateway` | Sobe o gateway de pagamento simulado (só na máquina local) |
 | `npm run admin:create` | Cria um admin com `ADMIN_EMAIL` e `ADMIN_PASSWORD` do ambiente |
 
 ### Testcontainers com Colima

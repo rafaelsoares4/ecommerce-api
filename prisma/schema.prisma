@@ -325,7 +325,7 @@ model ShippingRate {
 
 // ---- Pedidos (módulo orders) ----------------------------------------------------------------
 
-/// Reembolso pendente = CANCELED com paid_at preenchido (o módulo de pagamentos executa).
+/// Reembolso pendente = CANCELED com paid_at e sem refunded_at (o módulo de pagamentos executa).
 enum OrderStatus {
   PENDING
   PAID
@@ -361,12 +361,15 @@ model Order {
   /// Prazo do pagamento; a reserva de estoque do pedido vence junto.
   expiresAt      DateTime            @map("expires_at") @db.Timestamptz(3)
   paidAt         DateTime?           @map("paid_at") @db.Timestamptz(3)
+  /// CHECK: só em pedido cancelado que tinha sido pago.
+  refundedAt     DateTime?           @map("refunded_at") @db.Timestamptz(3)
   cancelReason   OrderCancelReason?  @map("cancel_reason")
   /// Idempotency-Key do cliente, presa ao corpo original pelo hash.
   idempotencyKey String              @map("idempotency_key")
   requestHash    String              @map("request_hash")
   items          OrderItem[]
   history        OrderStatusChange[]
+  payment        Payment?
   createdAt      DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -409,4 +412,66 @@ model OrderStatusChange {
 
   @@index([orderId, id])
   @@map("order_status_changes")
+}
+
+// ---- Pagamentos (módulo payments) -----------------------------------------------------------
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  EXPIRED
+  REFUND_PENDING
+  REFUNDED
+  UNDER_REVIEW
+}
+
+/// ORDER_CANCELED = pedido pago e depois cancelado. PAYMENT_REFUSED = o dinheiro chegou, mas o
+/// pedido já não podia ser atendido (prazo, cancelamento ou falta de estoque).
+enum RefundReason {
+  ORDER_CANCELED
+  PAYMENT_REFUSED
+}
+
+/// Uma cobrança Pix por pedido. CHECK: valor positivo; paid_at, refund_reason e refunded_at
+/// coerentes com o status.
+model Payment {
+  id              String         @id @default(uuid(7)) @db.Uuid
+  orderId         String         @unique @map("order_id") @db.Uuid
+  order           Order          @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  status          PaymentStatus  @default(PENDING)
+  /// Cópia do total do pedido; o que o gateway diz é conferido contra este valor.
+  amountCents     BigInt         @map("amount_cents")
+  /// Id no gateway; nulo até ele responder à criação.
+  gatewayChargeId String?        @unique @map("gateway_charge_id")
+  pixCode         String?        @map("pix_code")
+  /// Vence antes do pedido, para dar tempo de confirmar o pagamento feito no último minuto.
+  expiresAt       DateTime       @map("expires_at") @db.Timestamptz(3)
+  paidAt          DateTime?      @map("paid_at") @db.Timestamptz(3)
+  refundReason    RefundReason?  @map("refund_reason")
+  refundedAt      DateTime?      @map("refunded_at") @db.Timestamptz(3)
+  /// Quando consultar o gateway de novo; o webhook adianta para já. Nulo = nada a fazer.
+  nextCheckAt     DateTime?      @map("next_check_at") @db.Timestamptz(3)
+  /// Falhas seguidas ao falar com o gateway; aumenta o intervalo entre as tentativas.
+  attempts        Int            @default(0)
+  events          PaymentEvent[]
+  createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([nextCheckAt])
+  @@index([status, id])
+  @@map("payments")
+}
+
+/// Webhooks já recebidos: o id do gateway impede processar o mesmo evento duas vezes.
+model PaymentEvent {
+  id              String   @id
+  type            String
+  gatewayChargeId String   @map("gateway_charge_id")
+  /// Nulo quando a referência não é de uma cobrança nossa.
+  paymentId       String?  @map("payment_id") @db.Uuid
+  payment         Payment? @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  receivedAt      DateTime @default(now()) @map("received_at") @db.Timestamptz(3)
+
+  @@index([paymentId])
+  @@map("payment_events")
 }

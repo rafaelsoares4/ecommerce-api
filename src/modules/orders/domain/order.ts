@@ -78,6 +78,10 @@ export function assertRoomForOrder(pending: number): void {
 }
 
 /** O cliente pagou e o pedido foi cancelado: falta devolver o dinheiro. */
-export function refundPending(order: { status: OrderStatus; paidAt: Date | null }): boolean {
-  return order.status === 'CANCELED' && order.paidAt !== null;
+export function refundPending(order: {
+  status: OrderStatus;
+  paidAt: Date | null;
+  refundedAt: Date | null;
+}): boolean {
+  return order.status === 'CANCELED' && order.paidAt !== null && order.refundedAt === null;
 }

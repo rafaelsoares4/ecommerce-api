@@ -18,6 +18,7 @@ describe('OrderLifecycle.cancelExpired', () => {
           status: 'PENDING',
           expiresAt: now,
           paidAt: null,
+          refundedAt: null,
           items: [],
         }),
       updateStatus: (id: string, change: StatusUpdate) => {
@@ -60,6 +61,7 @@ describe('OrderLifecycle.cancelExpired', () => {
             status,
             expiresAt: now,
             paidAt: status === 'PAID' ? now : null,
+            refundedAt: null,
             items: [],
           }),
         updateStatus,

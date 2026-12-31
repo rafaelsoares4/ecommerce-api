@@ -28,11 +28,12 @@ describe('Jobs de manutenção (e2e, BullMQ no Redis real)', () => {
   };
 
   it('agenda cada job uma vez', async () => {
-    await until(async () => (await queue.getJobSchedulersCount()) === 2);
+    await until(async () => (await queue.getJobSchedulersCount()) === 3);
     const schedulers = await queue.getJobSchedulers();
     expect(schedulers.map((s) => [s.key, Number(s.every)]).sort()).toEqual([
       ['cancel-expired-orders', 60_000],
       ['delete-ended-reservations', 600_000],
+      ['settle-payments', 5_000],
     ]);
   });
 
@@ -43,10 +44,10 @@ describe('Jobs de manutenção (e2e, BullMQ no Redis real)', () => {
     // Derruba as outras conexões, como num reinício do Redis; o ioredis reconecta sozinho.
     await redis.client('KILL', 'TYPE', 'normal', 'SKIPME', 'yes');
     await redis.quit();
-    await until(async () => (await queue.getJobSchedulersCount()) === 2);
+    await until(async () => (await queue.getJobSchedulersCount()) === 3);
   });
 
-  it('o worker cancela o pedido vencido e apaga a reserva acabada', async () => {
+  it('o worker cancela o pedido vencido, apaga a reserva acabada e encerra a cobrança', async () => {
     const prisma = ctx.app.get(PrismaService);
     const past = new Date(Date.now() - 60 * 60_000);
     const user = await prisma.user.findFirstOrThrow({ select: { id: true } });
@@ -91,12 +92,20 @@ describe('Jobs de manutenção (e2e, BullMQ no Redis real)', () => {
       },
     });
 
+    // Vencida sem o gateway ter respondido à criação.
+    await prisma.payment.create({
+      data: { orderId: order.id, amountCents: 100, expiresAt: past, nextCheckAt: past },
+    });
+
     await queue.add('cancel-expired-orders', {});
     await queue.add('delete-ended-reservations', {});
+    await queue.add('settle-payments', {});
 
     await until(async () => {
       const { status } = await prisma.order.findUniqueOrThrow({ where: { id: order.id } });
-      return status === 'CANCELED' && (await prisma.stockReservation.count()) === 0;
+      const expired = await prisma.payment.count({ where: { status: 'EXPIRED' } });
+      const reservations = await prisma.stockReservation.count();
+      return status === 'CANCELED' && reservations === 0 && expired === 1;
     });
   });
 

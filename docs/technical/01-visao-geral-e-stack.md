@@ -2,13 +2,13 @@
 
 ## O projeto
 
-API de e-commerce escrita como projeto de estudo, com qualidade de produção como meta: catálogo com variações, contas de cliente com autenticação, carrinho, estoque, frete e pedidos e, na próxima etapa, pagamentos simulados. É um **monólito modular** em NestJS: um processo só, dividido em módulos com fronteiras explícitas, para que um módulo possa virar serviço separado sem reescrita.
+API de e-commerce escrita como projeto de estudo, com qualidade de produção como meta: catálogo com variações, contas de cliente com autenticação, carrinho, estoque, frete, pedidos e pagamentos por Pix com um gateway simulado. É um **monólito modular** em NestJS: um processo só, dividido em módulos com fronteiras explícitas, para que um módulo possa virar serviço separado sem reescrita.
 
 ### Roteiro
 
 | Fase | Conteúdo | Estado |
 |---|---|---|
-| 1. Núcleo | catálogo → clientes e auth → carrinho → estoque → pedidos → pagamentos simulados | tudo pronto, menos pagamentos |
+| 1. Núcleo | catálogo → clientes e auth → carrinho → estoque → pedidos → pagamentos simulados | pronto (pagamentos só com Pix; cartão a seguir) |
 | 2. Primeiro serviço distribuído | extrair pagamentos ou estoque para um serviço separado, com RabbitMQ ou Kafka, outbox e saga | não iniciada |
 | 3. Operar em escala | Kubernetes local, OpenTelemetry, teste de carga com k6 | não iniciada |
 
@@ -23,7 +23,8 @@ API de e-commerce escrita como projeto de estudo, com qualidade de produção co
 | 14/12 | Manutenção: Node fixado, open handle do Jest, aviso de depreciação do pg | PR #3 |
 | 18/12 | Base de segurança ASVS 5.0 nível 2, endurecimento HTTP, carrinho, docs técnicas | PR #4 |
 | 18/12 | Estoque (primeiro módulo hexagonal) com reserva no carrinho | PR #5 |
-| 30/12 | Frete por UF, pedidos e jobs com BullMQ | `feat/orders` |
+| 30/12 | Frete por UF, pedidos e jobs com BullMQ | PR #6 |
+| 31/12 | Pagamentos: Pix, webhook, conciliação e reembolso | `feat/payments` |
 
 ## Estrutura de pastas
 
@@ -40,6 +41,7 @@ src/
     inventory/             # estoque (hexagonal): saldo, movimentos, reservas
     shipping/              # frete por UF
     orders/                # pedidos (hexagonal): checkout, ciclo do pedido
+    payments/              # pagamentos (hexagonal): Pix, webhook, conciliação, reembolso
     jobs/                  # agendamento com BullMQ
   shared/
     auth/                  # guards globais, permissões, decorators, access token
@@ -49,6 +51,7 @@ src/
     errors/                # erros de aplicação e o filtro que os converte em HTTP
     http/                  # adaptador e hooks do servidor, pipe Zod, DTOs de parâmetro
     money/                 # Money (centavos inteiros)
+  gateway-simulator/       # gateway de pagamento simulado: outro programa
   cli/create-admin.ts      # única forma de criar um admin
   generated/prisma/        # cliente gerado pelo Prisma (fora do git)
 prisma/
@@ -123,5 +126,6 @@ Versões do `package-lock.json` em 18/12/2026.
 | `npm run start:dev` | API em modo watch |
 | `npm run db:up` / `db:down` | Sobe e derruba o Postgres e o Redis locais |
 | `npm run prisma:migrate` | `prisma migrate dev` |
+| `npm run gateway` | Gateway de pagamento simulado, em `127.0.0.1` |
 | `npm run admin:create` | Cria um admin (não existe rota HTTP para isso) |
 | `npm run typecheck`, `lint`, `test`, `test:e2e` | Verificações (as mesmas do CI) |

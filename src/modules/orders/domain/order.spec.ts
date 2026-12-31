@@ -58,8 +58,10 @@ describe('pedido', () => {
 
   it('reembolso só fica pendente em pedido pago e cancelado', () => {
     const paidAt = new Date();
-    expect(refundPending({ status: 'CANCELED', paidAt })).toBe(true);
-    expect(refundPending({ status: 'CANCELED', paidAt: null })).toBe(false);
-    expect(refundPending({ status: 'PAID', paidAt })).toBe(false);
+    const refundedAt = null;
+    expect(refundPending({ status: 'CANCELED', paidAt, refundedAt })).toBe(true);
+    expect(refundPending({ status: 'CANCELED', paidAt: null, refundedAt })).toBe(false);
+    expect(refundPending({ status: 'PAID', paidAt, refundedAt })).toBe(false);
+    expect(refundPending({ status: 'CANCELED', paidAt, refundedAt: paidAt })).toBe(false);
   });
 });

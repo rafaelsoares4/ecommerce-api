@@ -111,3 +111,18 @@ Cada entrada: data, decisão, contexto, alternativas consideradas e consequênci
 - **Decisão**: a fila só guarda o agendamento; o job procura no banco o que venceu.
 - **Alternativas**: um job com atraso por pedido (perder o Redis perderia o vencimento); `@nestjs/bullmq` (mais uma dependência para dois jobs); `setInterval` (roda em toda instância).
 - **Consequências**: o cancelamento pode atrasar até 1 min, mas o estoque já fica livre no instante do prazo.
+
+### D26. O webhook avisa, o gateway decide (31/12)
+- **Decisão**: o aviso assinado só adianta a consulta da cobrança no gateway; confirmar ou devolver depende do que essa consulta responde.
+- **Alternativas**: confiar no conteúdo do aviso (menos uma chamada, mas a ordem e a repetição passam a importar); uma fila de eventos à parte da conciliação (dois caminhos para o mesmo efeito).
+- **Consequências**: aviso repetido, atrasado ou perdido dá no mesmo resultado, porque a consulta periódica acompanha o prazo do pedido; a confirmação leva até 5 s com o aviso e até 2 min sem ele.
+
+### D27. Gateway simulado como outro programa (31/12, decisão do usuário)
+- **Decisão**: `src/gateway-simulator` roda à parte, e a API fala com ele por HTTP. Ele atrasa, falha, repete e perde avisos sob comando.
+- **Alternativas**: um adaptador dentro da API, que não exercita rede nem webhook.
+- **Consequências**: trocar por um gateway real é trocar `infra/http-payment-gateway.ts` e o formato da assinatura. O contrato fica escrito dos dois lados.
+
+### D28. Pix primeiro, com reembolso automático e total (31/12, decisão do usuário)
+- **Decisão**: uma cobrança Pix por pedido. Pedido pago e cancelado, ou dinheiro que chega tarde, é devolvido inteiro sem ação da equipe. Valor diferente do cobrado vai para análise.
+- **Alternativas**: reembolso com aprovação do admin; Pix e cartão juntos.
+- **Consequências**: cartão vai exigir mais de uma tentativa por pedido, e o `order_id` único passa a valer só para a cobrança ativa.
