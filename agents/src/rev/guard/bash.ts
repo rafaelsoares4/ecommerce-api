@@ -1,6 +1,7 @@
 import { existsSync, realpathSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { insideRepo } from '../../core/read-guard.ts';
+import { checkoutRoot } from './checkout.ts';
 import { grep, sed } from './files.ts';
 import { gh, git } from './git.ts';
 import { npm, npx } from './npm.ts';
@@ -60,8 +61,10 @@ export function checkBash(root: string, command: unknown, start: string): string
       cwd = folder.path;
     }
     if ('denied' in insideRepo(root, cwd)) return 'Comando recusado: a pasta atual é de fora';
+    // Num worktree, as regras valem a partir dele: o npm da raiz, o node_modules e a leitura.
+    const checkout = checkoutRoot(root, cwd);
     const reason = parts
-      .map((part) => checkPart(part, { root, cwd, piped: part.after === '|' }))
+      .map((part) => checkPart(part, { root: checkout, cwd, piped: part.after === '|' }))
       .find((result) => result !== null);
     return reason ? `Comando recusado: ${reason}` : null;
   } catch (error) {

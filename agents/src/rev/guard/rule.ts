@@ -1,6 +1,7 @@
 import { insideRepo } from '../../core/read-guard.ts';
 
 export interface Place {
+  /** A pasta principal ou o worktree em que o comando roda. */
   root: string;
   cwd: string;
   /** Recebe a saída de outro comando, então pode ficar sem arquivo. */

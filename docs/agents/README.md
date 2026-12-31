@@ -94,7 +94,7 @@ O processo dela recebe só as variáveis de que precisa: os segredos da API e do
 
 ## O que o Rev não consegue fazer
 
-Ele tem terminal e web, então a barreira é outra: `agents/src/rev/guard/`, um hook no papel dele que confere cada chamada. Só passam leitura no repositório, `git` de leitura, os scripts de verificação e os domínios oficiais. O `.claude/settings.json` do projeto nega a leitura de `.env` em qualquer sessão. Limites: os testes executam o código da mudança, e o hook só carrega em pasta marcada como confiável no Claude Code. Detalhes em [guardrails.md](guardrails.md).
+Ele tem terminal e web, então a barreira é outra: `agents/src/rev/guard/`, um hook no papel dele que confere cada chamada. Só passam leitura no repositório, `git` de leitura, os scripts de verificação e os domínios oficiais. Num worktree registrado no git, dentro do repositório, as regras do terminal valem a partir da raiz dele; `Read`, `Glob` e `Grep` continuam com a do repositório. O `.claude/settings.json` do projeto nega a leitura de `.env` em qualquer sessão. Limites: os testes executam o código da mudança, e o hook só carrega em pasta marcada como confiável no Claude Code. Detalhes em [guardrails.md](guardrails.md).
 
 ## Como ela aprende
 
@@ -120,7 +120,7 @@ Além da evidência, a resposta avisa quando afirma um fato do código sem dizer
 
 **Rev**: 13 mudanças em `agents/evals/rev/cases.json`, 10 com um defeito plantado e 3 limpas. `npm --prefix agents run rev -- eval all` aplica cada uma numa cópia, pede a revisão e mostra cobertura (defeitos achados) e precisão (pontos verdadeiros). Conta como achado um P1 ou P2 a até 12 linhas da mudança: confira se o motivo é o certo. Cada execução fica em `agents/.runs/rev`, e `npm --prefix agents run rev -- scoreboard` mostra o que já rodou. O modelo é o de `REV_MODEL` em `agents/.env` ou, sem ele, o de `IRIS_MODEL`; para medir o Rev com o Claude, que é como ele trabalha, rode com `IRIS_ENV_FILE=/dev/null` (consome o seu plano). Ele é avaliado só com leitura, sem terminal nem web. **Ainda não rodou com um modelo de verdade.**
 
-Rodar os casos chama o modelo de verdade (US$ 0,30 a 0,75 cada, estimado, nos três primeiros); por isso não entram no CI. O CI roda só os 331 testes do pacote (`npm --prefix agents test`), que não chamam o modelo: barreiras dos dois agentes, filtro de segredos, opções do SDK, evidência, memória das decisões, comandos e notas.
+Rodar os casos chama o modelo de verdade (US$ 0,30 a 0,75 cada, estimado, nos três primeiros); por isso não entram no CI. O CI roda só os 541 testes do pacote (`npm --prefix agents test`), que não chamam o modelo: barreiras dos dois agentes, filtro de segredos, opções do SDK, evidência, memória das decisões, comandos e notas.
 
 ## Langfuse
 

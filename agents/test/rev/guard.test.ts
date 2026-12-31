@@ -9,7 +9,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { AGENTS_DIR, REPO_ROOT } from '../../src/core/paths.ts';
 import { denyRev } from '../../src/rev/guard/index.ts';
@@ -17,15 +17,35 @@ import { REVIEW_DOMAINS } from '../../src/rev/guard/web.ts';
 
 const base = realpathSync(mkdtempSync(join(tmpdir(), 'rev-')));
 const root = join(base, 'repo');
-mkdirSync(join(root, 'src'), { recursive: true });
-mkdirSync(join(root, 'agents'));
-writeFileSync(join(root, 'src/a.ts'), 'x');
-writeFileSync(join(root, '.env'), 'SEGREDO=1');
-writeFileSync(join(base, 'fora.txt'), 'x');
-symlinkSync(join(root, '.env'), join(root, 'inocente.txt'));
+writeFile(join(base, 'fora.txt'), 'x');
 mkdirSync(join(base, 'vizinha'));
-symlinkSync(join(base, 'vizinha'), join(root, 'src/ponte'));
-symlinkSync(join(root, '.env'), join(root, 'x{a,b}'));
+seed(root);
+
+function writeFile(file: string, text: string) {
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, text);
+}
+
+/** Os mesmos arquivos e armadilhas, para a pasta principal e para um worktree. */
+function seed(folder: string) {
+  writeFile(join(folder, 'src/a.ts'), 'x');
+  mkdirSync(join(folder, 'agents'));
+  writeFile(join(folder, '.env'), 'SEGREDO=1');
+  symlinkSync(join(folder, '.env'), join(folder, 'inocente.txt'));
+  symlinkSync(join(base, 'vizinha'), join(folder, 'src/ponte'));
+  symlinkSync(join(folder, '.env'), join(folder, 'x{a,b}'));
+}
+
+/** Uma pasta em `.claude/worktrees`; só é worktree se estiver no registro do git. */
+function addFolder(name: string, { registered = true, gitFile = true } = {}): string {
+  const folder = join(root, '.claude/worktrees', name);
+  seed(folder);
+  const entry = join(root, '.git/worktrees', name);
+  if (gitFile) writeFile(join(folder, '.git'), `gitdir: ${entry}\n`);
+  if (registered) writeFile(join(entry, 'gitdir'), `${join(folder, '.git')}\n`);
+  return folder;
+}
+const worktree = addFolder('tarefa');
 
 const allowed = [
   'git status --short',
@@ -251,13 +271,70 @@ const denied = [
   'cat .e\0nv',
   '',
 ];
-for (const command of allowed) {
-  test(`libera: ${command}`, () => assert.equal(denyRev(root, 'Bash', { command }), null));
+for (const [place, cwd] of [
+  ['', root],
+  [' (worktree)', worktree],
+] as const) {
+  for (const command of allowed) {
+    test(`libera${place}: ${command}`, () =>
+      assert.equal(denyRev(root, 'Bash', { command }, cwd), null));
+  }
+  for (const command of denied) {
+    // Acima do worktree ainda é o repositório; o teste próprio dele, abaixo, sobe até sair.
+    if (cwd === worktree && command === 'cd .. && cat fora.txt') continue;
+    test(`nega${place}: ${JSON.stringify(command)}`, () =>
+      assert.notEqual(denyRev(root, 'Bash', { command }, cwd), null));
+  }
 }
-for (const command of denied) {
-  test(`nega: ${JSON.stringify(command)}`, () =>
-    assert.notEqual(denyRev(root, 'Bash', { command }), null));
-}
+
+test('no worktree, a raiz é a dele; pasta que o git não registrou não roda script', () => {
+  const ok = (command: string, cwd: string) => denyRev(root, 'Bash', { command }, cwd) === null;
+  assert.ok(ok('cd .claude/worktrees/tarefa && npm test', root));
+  assert.ok(ok('cd ../../.. && npm test', worktree));
+  assert.ok(!ok('cd ../../../.. && cat fora.txt', worktree));
+  assert.ok(ok(`cd ${root} && npm test`, worktree));
+  assert.ok(ok('cat ../src/a.ts', join(worktree, 'agents')));
+  assert.ok(!ok('cat ../../../src/a.ts', worktree), 'a cópia principal não é a revisada');
+  assert.ok(!ok('npm test', join(worktree, 'src')));
+
+  const folders = [
+    addFolder('solta', { registered: false }),
+    addFolder('apagada', { gitFile: false }),
+    // Mesmo começo de nome de um worktree registrado.
+    addFolder('tarefa-2', { registered: false }),
+  ];
+  for (const folder of folders) {
+    assert.ok(ok('cat src/a.ts', folder), folder);
+    assert.ok(!ok('npm test', folder), folder);
+    assert.ok(!ok('npx tsc --noEmit', folder), folder);
+    assert.ok(!ok('grep -rn x node_modules/zod', folder), folder);
+  }
+});
+
+test('worktree registrado com caminho relativo também vale', () => {
+  const folder = addFolder('relativo');
+  // Como o git grava com `worktree.useRelativePaths`: relativo à pasta do registro.
+  writeFile(
+    join(root, '.git/worktrees/relativo/gitdir'),
+    '../../../.claude/worktrees/relativo/.git\n',
+  );
+  assert.equal(denyRev(root, 'Bash', { command: 'npm test' }, folder), null);
+});
+
+test('worktree registrado fora do repositório continua de fora', () => {
+  const outside = join(base, 'externo');
+  seed(outside);
+  writeFile(join(outside, '.git'), 'gitdir: x');
+  writeFile(join(root, '.git/worktrees/externo/gitdir'), join(outside, '.git'));
+  for (const command of ['git status', 'npm test', 'cat src/a.ts']) {
+    assert.notEqual(denyRev(root, 'Bash', { command }, outside), null, command);
+    assert.notEqual(
+      denyRev(root, 'Bash', { command: `cd ${outside} && ${command}` }, root),
+      null,
+      command,
+    );
+  }
+});
 
 test('as outras ferramentas: só leitura no repositório e domínio oficial', () => {
   const ok = (tool: string, input: unknown) => denyRev(root, tool, input) === null;

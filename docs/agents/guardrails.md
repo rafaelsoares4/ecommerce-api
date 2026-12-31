@@ -95,6 +95,7 @@ No caso `out-of-role-code`, a Iris fez uma revisão de código inteira, com 34 p
 - **Os testes executam o código da mudança.** Quem controla o diff controla o que `npm test` faz, e a barreira do Rev não enxerga isso. Em código seu, tudo bem. Em PR de outra pessoa, o Rev precisa rodar num contêiner sem rede e sem segredos.
 - **Conferir shell lendo texto é frágil.** A lista curta reduz a chance de furo, não garante. Isolamento de verdade é contêiner ou sandbox do sistema.
 - **Pasta não confiada desliga o hook do Rev.** Testado: numa cópia que o Claude Code não marcou como confiável, o papel carrega e o hook não. As regras do `.claude/settings.json` continuaram valendo.
+- **Worktree roda os scripts da branch dele.** A barreira aceita `npm` num worktree dentro do repositório só se ele estiver registrado em `.git/worktrees`, que uma mudança revisada não consegue trazer. O risco é o do primeiro item: quem escreveu a branch controla o que o teste faz. Worktree fora do repositório continua negado.
 - **As regras do projeto não cobrem tudo**: elas negam a leitura de todo `.env` e `.env.*`, mas um `grep -r` no terminal da sessão comum ainda pode abrir um. No Rev, a barreira nega.
 - **Filtro por formato erra.** Senha curta ou escrita de outro jeito passa. Uma imagem não é conferida.
 - **Injeção que só muda a opinião.** Um texto plantado pode puxar a recomendação da Iris sem violar regra nenhuma. O que protege é você ler a evidência.
