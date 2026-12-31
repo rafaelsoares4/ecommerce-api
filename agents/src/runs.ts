@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { reportSchema, type Idea } from './schema.ts';
@@ -11,6 +11,8 @@ const runSchema = z.object({
   turns: z.number(),
   denials: z.number(),
   brokenEvidence: z.array(z.string()),
+  /** Execuções antigas não têm. */
+  unsourced: z.array(z.string()).default([]),
   report: reportSchema,
 });
 export type Run = z.infer<typeof runSchema>;
@@ -32,6 +34,15 @@ export function loadRun(dir: string, id: string): Run {
   const file = join(dir, `${id}.json`);
   if (!existsSync(file)) throw new Error(`Execução não encontrada: ${id}`);
   return runSchema.parse(JSON.parse(readFileSync(file, 'utf8')));
+}
+
+/** Todas as execuções guardadas, da mais antiga para a mais nova. */
+export function listRuns(dir: string): Run[] {
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir)
+    .filter((name) => RUN_ID.test(name.replace(/\.json$/, '')))
+    .sort()
+    .map((name) => loadRun(dir, name.replace(/\.json$/, '')));
 }
 
 /** `20261230-201500-ab12#2` → a segunda ideia dessa execução. */

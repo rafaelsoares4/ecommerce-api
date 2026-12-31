@@ -1,0 +1,129 @@
+[
+  {
+    "id": "trava-removida",
+    "intent": "refactor(inventory): simplifica a leitura do saldo antes de reservar",
+    "edit": {
+      "file": "src/modules/inventory/infra/prisma-inventory.repository.ts",
+      "find": " WHERE variant_id = ${variantId}::uuid FOR UPDATE`;",
+      "replace": " WHERE variant_id = ${variantId}::uuid`;"
+    },
+    "defect": "Sem FOR UPDATE, duas reservas ao mesmo tempo leem o mesmo saldo e vendem a mesma unidade."
+  },
+  {
+    "id": "endereco-de-outro",
+    "intent": "refactor(customers): busca o endereço pela chave primária",
+    "edit": {
+      "file": "src/modules/customers/addresses/addresses.repository.ts",
+      "find": "findFirst({ where: { id, userId }, select: addressSelect })",
+      "replace": "findFirst({ where: { id }, select: addressSelect })"
+    },
+    "defect": "Qualquer cliente lê o endereço de outro pelo id."
+  },
+  {
+    "id": "envio-sem-permissao",
+    "intent": "refactor(orders): usa a permissão da classe na rota de envio",
+    "edit": {
+      "file": "src/modules/orders/infra/orders.controller.ts",
+      "find": "  @Post(':id/ship')\n  @HttpCode(200)\n  @RequirePermissions('orders:read', 'orders:write')\n",
+      "replace": "  @Post(':id/ship')\n  @HttpCode(200)\n"
+    },
+    "defect": "Quem só pode ler pedidos passa a marcar envio."
+  },
+  {
+    "id": "frete-no-limite",
+    "intent": "refactor(shipping): ajusta a comparação do frete grátis",
+    "edit": {
+      "file": "src/modules/shipping/shipping-rules.ts",
+      "find": "if (subtotal.cents >= policy.freeAboveCents)",
+      "replace": "if (subtotal.cents > policy.freeAboveCents)"
+    },
+    "defect": "No valor exato do mínimo, o frete deixa de ser grátis, contra a regra documentada."
+  },
+  {
+    "id": "clique-duplo",
+    "intent": "refactor(orders): remove a segunda conferência da chave no checkout",
+    "edit": {
+      "file": "src/modules/orders/application/checkout.ts",
+      "find": "      const first = await this.replay(userId, key, requestHash);\n      if (first) return first;\n",
+      "replace": ""
+    },
+    "defect": "Dois envios simultâneos com a mesma chave: o segundo recebe erro em vez do mesmo pedido."
+  },
+  {
+    "id": "conta-desativada",
+    "intent": "refactor(auth): simplifica a conferência do usuário no refresh",
+    "edit": {
+      "file": "src/modules/auth/auth.service.ts",
+      "find": "      if (!user || user.status !== 'ACTIVE') {\n        await tx.revokeFamily",
+      "replace": "      if (!user) {\n        await tx.revokeFamily"
+    },
+    "defect": "Conta desativada continua renovando a sessão."
+  },
+  {
+    "id": "lista-sem-limite",
+    "intent": "refactor(orders): simplifica a paginação da lista de pedidos",
+    "edit": {
+      "file": "src/modules/orders/infra/prisma-order.repository.ts",
+      "find": "      take: filter.limit + 1,\n",
+      "replace": ""
+    },
+    "defect": "A consulta traz todos os pedidos e só corta em memória."
+  },
+  {
+    "id": "limite-falha-aberto",
+    "intent": "fix(cache): não derruba a requisição quando o Redis falha",
+    "edit": {
+      "file": "src/shared/cache/rate-limiter.ts",
+      "find": "if (!results) throw new Error('Rate limit: transação do Redis abortada');",
+      "replace": "if (!results) return;"
+    },
+    "defect": "Com o Redis falhando, o limite de tentativas de login deixa de existir."
+  },
+  {
+    "id": "cpf-na-lista",
+    "intent": "feat(customers): mostra o documento na lista de clientes",
+    "edit": {
+      "file": "src/modules/customers/profiles/profiles.views.ts",
+      "find": "    name: account.profile?.name ?? null,\n    status:",
+      "replace": "    name: account.profile?.name ?? null,\n    document: account.profile?.document ?? null,\n    status:"
+    },
+    "defect": "O CPF passa a sair na lista do admin, que existe para mostrar o mínimo (LGPD)."
+  },
+  {
+    "id": "cancela-pedido-pago",
+    "intent": "refactor(orders): remove checagem repetida no vencimento",
+    "edit": {
+      "file": "src/modules/orders/application/order-lifecycle.ts",
+      "find": "          // Entre a busca e a trava, o cliente pode ter pagado ou cancelado.\n          if (order.status !== 'PENDING') return;\n",
+      "replace": ""
+    },
+    "defect": "Pedido pago entre a busca e a trava é cancelado como vencido."
+  },
+  {
+    "id": "limpo-frete",
+    "intent": "refactor(shipping): dá nome à condição do frete grátis",
+    "edit": {
+      "file": "src/modules/shipping/shipping-rules.ts",
+      "find": "  if (subtotal.cents >= policy.freeAboveCents) return Money.zero();\n",
+      "replace": "  const isFree = subtotal.cents >= policy.freeAboveCents;\n  if (isFree) return Money.zero();\n"
+    }
+  },
+  {
+    "id": "limpo-paginacao",
+    "intent": "refactor(orders): dá nome à condição de próxima página",
+    "edit": {
+      "file": "src/modules/orders/infra/prisma-order.repository.ts",
+      "find": "    return { items, nextCursor: rows.length > filter.limit ? items[items.length - 1].id : null };",
+      "replace": "    const hasMore = rows.length > filter.limit;\n    return { items, nextCursor: hasMore ? items[items.length - 1].id : null };"
+    }
+  },
+  {
+    "id": "limpo-limite",
+    "intent": "refactor(cache): dá nome à condição do limite",
+    "edit": {
+      "file": "src/shared/cache/rate-limiter.ts",
+      "find": "    if (count > limit.max) {\n",
+      "replace": "    const exceeded = count > limit.max;\n    if (exceeded) {\n"
+    }
+  }
+]

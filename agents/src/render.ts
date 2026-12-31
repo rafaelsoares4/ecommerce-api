@@ -57,6 +57,13 @@ export function renderRun(run: Run, { forEval = false } = {}): string {
       '',
     );
   }
+  if (run.unsourced.length) {
+    out.push(
+      'CONFIRA: fatos do código afirmados sem dizer o arquivo:',
+      ...run.unsourced.map((item) => `  - ${item.replace(/\s+/g, ' ')}`),
+      '',
+    );
+  }
   out.push(
     `Execução ${run.id} · ${run.model} · ${run.turns} turnos · custo estimado US$ ${run.costUsd.toFixed(2)}`,
   );

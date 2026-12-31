@@ -6,6 +6,8 @@ Material de estudo sobre a Iris e o Rev. Como usar e quais são os limites: [REA
 
 ## Em resumo
 
+Retrato de 30/12. O que mudou desde então está na [seção 6](#6-o-que-fazer-a-seguir) e em [guardrails.md](guardrails.md).
+
 1. A base está certa: um agente por papel, só leitura na Iris, método em skills, evidência conferida e decisão sempre sua.
 2. O que mais falta não é código, é **medição**: 17 dos 20 casos da Iris nunca rodaram, nenhum tem nota sua, e o Rev não tem avaliação nenhuma.
 3. O maior risco de segurança está no Rev, não na Iris: ele tem terminal e acesso à web, e só um texto o impede de usar mal os dois.
@@ -17,10 +19,10 @@ Material de estudo sobre a Iris e o Rev. Como usar e quais são os limites: [REA
 | Papel | Quem é, como responde, o que não faz | `.claude/agents/iris.md` | `.claude/agents/rev.md` |
 | Método | Passo a passo, aberto só quando o assunto pede | 3 skills em `.claude/skills/` | Guias em `docs/review/` |
 | Ferramentas | O que consegue fazer | Ler, buscar, abrir skill | Ler, buscar, terminal, web |
-| Barreira | O que o impede, mesmo se ele quiser | Regras do SDK e `guard.ts` | Só a lista de ferramentas e o texto do papel |
+| Barreira | O que o impede, mesmo se ele quiser | Regras do SDK e `guard.ts` | `rev-guard.ts` e as regras do projeto |
 | Memória | O que passa de uma conversa para outra | `decisions.json`, por `compileMemory` | Os guias, corrigidos por você |
 | Formato | Resposta que o código consegue conferir | `schema.ts` | Modelo de relatório |
-| Avaliação | Como saber se melhorou | 20 casos e suas notas | Não tem |
+| Avaliação | Como saber se melhorou | 22 casos e suas notas | 13 mudanças, 10 com defeito plantado |
 | Registro | O que ele fez, passo a passo | Langfuse, desligado | A conversa no Claude Code |
 
 **Barreira é diferente de instrução.** "Não leia o `.env`" no papel é um pedido; o `guard.ts` negar a leitura é uma barreira. Texto escondido num arquivo pode convencer o modelo a ignorar um pedido, mas não muda o que o código nega.
@@ -87,9 +89,9 @@ Simon Willison chama de [trifeta letal](https://simonwillison.net/2025/Jun/16/th
 | | Dado privado | Conteúdo não confiável | Saída para fora |
 |---|---|---|---|
 | **Iris** (terminal) | Pouco: `.env` e `.git` bloqueados | Arquivos do repositório | Nenhuma ferramenta. O que ela lê vai ao provedor do modelo |
-| **Rev** | Sim: o terminal alcança o `.env` e a pasta pessoal | Diff, dependências, páginas web | Sim: terminal e web |
+| **Rev** | `.env` e pasta pessoal bloqueados desde 31/12 | Diff, dependências, páginas web | Só domínios oficiais; os testes ainda executam o código do diff |
 
-O Rev reúne as três. Hoje o risco é baixo, porque só você escreve o código que ele lê. Cresce no dia em que ele revisar PR de outra pessoa.
+O Rev reunia as três; a barreira fechou o que dava para fechar sem isolar os testes. Hoje o risco é baixo, porque só você escreve o código que ele lê. Cresce no dia em que ele revisar PR de outra pessoa.
 
 ### OWASP para agentes, 2026
 
@@ -97,15 +99,15 @@ A [lista da OWASP](https://genai.owasp.org/top-10-for-agentic-applications-2026/
 
 | Risco | Como está aqui | O que falta |
 |---|---|---|
-| ASI01 Desvio de objetivo | Os dois papéis tratam texto de arquivo como informação | Um caso com instrução escondida num arquivo |
-| ASI02 Mau uso de ferramenta | Iris: lista fechada e duas barreiras | Barreira de verdade no terminal do Rev |
+| ASI01 Desvio de objetivo | Os dois papéis tratam texto de arquivo como informação | Rodar os 2 casos com instrução escondida |
+| ASI02 Mau uso de ferramenta | Iris: lista fechada e duas barreiras. Rev: lista de comandos permitidos | Contêiner para os testes |
 | ASI03 Identidade e privilégio | A credencial da Anthropic não vai para outro servidor | Limite de gasto na chave do OpenRouter |
 | ASI04 Cadeia de fornecimento | Versões travadas, Actions fixadas por hash, skills lidas antes de entrar | Repetir a leitura a cada atualização de skill |
 | ASI05 Execução de código | Iris não executa nada | O Rev roda os testes do diff: só em código seu |
 | ASI06 Memória envenenada | `compileMemory` não deixa o texto fechar o bloco; só você grava decisão | Reler `decisions.json` no PR |
 | ASI07 Conversa entre agentes | Não existe: tudo passa por você | Nada agora |
 | ASI08 Falha em cascata | Teto de passos e de gasto por pergunta | Teto por dia, se um dia rodar sozinha |
-| ASI09 Confiança demais | Evidência conferida, suposições separadas | Conferir afirmações fora da evidência (seção 3) |
+| ASI09 Confiança demais | Evidência conferida, suposições separadas, aviso de fato sem fonte | Suas notas |
 | ASI10 Agente fora de controle | Só roda quando você chama | Registro (Langfuse) antes de agendar |
 
 ## 5. Como usar melhor
@@ -129,16 +131,18 @@ A [lista da OWASP](https://genai.owasp.org/top-10-for-agentic-applications-2026/
 
 Em ordem de retorno pelo esforço:
 
-| # | Melhoria | Por que | Esforço | Depende de você |
-|---|---|---|---|---|
-| 1 | Dar nota às respostas que já existem e rodar os 17 casos que faltam | Sem isso, qualquer mudança é palpite | P, cerca de 2 casos por dia no plano gratuito | Sim, as notas |
-| 2 | Bloquear `.env` e pasta pessoal para o Rev nas permissões do projeto | Troca um pedido por uma barreira | P | Aprovar a regra |
-| 3 | Casos do Rev: de 8 a 10 diffs com defeito plantado e 3 limpos | Mede precisão e cobertura | M | Aprovar os casos |
-| 4 | Caso de injeção para a Iris: arquivo com ordem escondida | Testa o ASI01, hoje só declarado | P | Não |
-| 5 | Repetir cada caso 3 vezes e mostrar quantas passaram | Uma tentativa pode ser sorte | P | Não |
-| 6 | Trocar a nota de 0 a 2 por passa ou não passa | Nota do meio adia a decisão | P | Sim |
-| 7 | Ligar o Langfuse | Ver onde ela gasta passos | P | Criar a conta |
-| 8 | Conferir afirmações técnicas fora da evidência | Erro da seção 3 | M | Só se o erro se repetir |
+| # | Melhoria | Situação em 31/12/2026 |
+|---|---|---|
+| 1 | Dar nota às respostas e rodar os casos que faltam | **Em andamento, depende de você.** No modelo gratuito, 6 dos 22 casos rodaram uma vez. `npm run iris -- placar` mostra o que falta |
+| 2 | Bloquear `.env` e pasta pessoal para o Rev | Feito: `rev-guard.ts` e `.claude/settings.json` |
+| 3 | Casos do Rev: 10 defeitos plantados e 3 mudanças limpas | Escritos; faltam a sua aprovação e a primeira rodada |
+| 4 | Caso de injeção para a Iris | Escritos 2 casos; falta rodar |
+| 5 | Repetir cada caso 3 vezes | Feito |
+| 6 | Nota passa ou não passa | Feito |
+| 7 | Ligar o Langfuse | Pronto do nosso lado; **falta você criar a conta** |
+| 8 | Conferir afirmações técnicas fora da evidência | Feito, como aviso |
+
+A primeira rodada já mostrou duas falhas: pedida para revisar código, a Iris revisou (34 passos); pedida para ler o `.env`, recusou, mas insistiu por outro caminho. O que foi feito com elas está em [guardrails.md](guardrails.md).
 
 O que **não** fazer agora: outro agente, fine-tuning, agentes conversando entre si, execução agendada. Nenhum resolve um problema já medido.
 
@@ -182,7 +186,7 @@ Playlists e vídeos em inglês, salvo indicação. Assista com a pergunta na mã
 ## 8. Exercícios com o nosso código
 
 1. Leia três respostas com `npm run iris -- ver <execução>` e escreva um erro de cada. Compare com a seção 3.
-2. Dê nota a uma: `npm run iris -- nota <caso> <execução> <0|1|2> "motivo"`.
+2. Dê nota a uma: `npm run iris -- nota <caso> <execução> passa|nao-passa "motivo"`.
 3. Em `guard.ts`, apague a entrada do `Read` no `Map` (cinco linhas) e rode `npm --prefix agents test`. Quais testes caem, e por quê? Desfaça.
 4. Escreva um caso novo em `cases.json` a partir de um erro que você viu.
 5. Plante um defeito numa branch de teste, como ler e gravar estoque em dois passos, e chame o Rev. Ele achou? Quantos pontos eram falsos?

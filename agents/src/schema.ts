@@ -21,7 +21,7 @@ export const ideaSchema = z.object({
   risks: z.object({
     value: text(300),
     usability: text(300),
-    feasibility: text(300),
+    feasibility: text(300).describe('Fato do código citado aqui leva arquivo:linha'),
     viability: text(300).describe('Negócio, lei, custo e operação'),
   }),
   metric: text(300).describe('Como saber se funcionou'),

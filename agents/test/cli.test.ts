@@ -38,7 +38,8 @@ const errors: [string, string[], RegExp][] = [
   ['ver recusa caminho', ['ver', '../../package'], /Execução inválida/],
   ['ver diz que não achou', ['ver', '20000101-000000-abcd'], /Execução não encontrada/],
   ['avaliar recusa caso desconhecido', ['avaliar', 'nada'], /Caso não encontrado/],
-  ['nota recusa caso desconhecido', ['nota', 'nada', 'x', '1', 'm'], /Caso não encontrado/],
+  ['avaliar recusa repetição absurda', ['avaliar', 'todos', '--vezes', '99'], /de 1 a 10/],
+  ['nota recusa caso desconhecido', ['nota', 'nada', 'x', 'passa', 'm'], /Caso não encontrado/],
 ];
 for (const [name, args, message] of errors) {
   test(name, () => {
@@ -56,5 +57,5 @@ test('o erro sai sem caracteres de controle', () => {
 
 test('sem argumento mostra a ajuda; avaliar sem caso só lista', () => {
   assert.match(cli().stdout, /npm run iris/);
-  assert.equal(cli('avaliar').stdout.trim().split('\n').length, 20);
+  assert.equal(cli('avaliar').stdout.trim().split('\n').length, 22);
 });

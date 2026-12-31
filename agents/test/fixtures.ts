@@ -33,6 +33,7 @@ export const run = (overrides: Partial<Run> = {}): Run => ({
   turns: 3,
   denials: 0,
   brokenEvidence: [],
+  unsourced: [],
   report: report(),
   ...overrides,
 });

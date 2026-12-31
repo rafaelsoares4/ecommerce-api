@@ -6,6 +6,7 @@ O usuário lidera e decide; os agentes assessoram. Eles não fazem parte da API,
 |---|---|
 | Este arquivo | Como usar, limites, aprendizado, avaliação, tecnologias e a decisão de desenho. |
 | [estudo.md](estudo.md) | Material de estudo: como os agentes funcionam, playlists, segurança, o que melhorar e exercícios. |
+| [guardrails.md](guardrails.md) | Como as barreiras funcionam, o que foi implementado e o que continua aberto. |
 | [Checklist do Rev para agentes](../review/agents.md) | O que conferir quando o código de um agente muda. |
 
 ## Quem são
@@ -42,6 +43,15 @@ Decisão do usuário, de 30/12/2026. As decisões da API ficam em [05-decisoes.m
 - **Alternativas**: fine-tuning (nenhum Claude atual encontrado com essa opção; exigiria hospedar um modelo aberto, e o que ela precisa saber muda toda semana); vários subagentes (mais custo e perda de detalhe); OpenBot como base (acesso total por padrão, licença não comercial).
 - **Consequências**: melhorar a Iris é editar texto versionado e rodar os casos de novo; quem decide e dá nota é o usuário.
 
+## Por que TypeScript
+
+Decisão do usuário, de 31/12/2026.
+
+- **Decisão**: os agentes continuam em TypeScript.
+- **Motivo**: a Iris nasceu para apoiar o ecommerce-api, e os dois compartilham linguagem, lint e CI. Ela usa um modelo pronto, não treina um: o Agent SDK existe em [Python e TypeScript](https://code.claude.com/docs/en/agent-sdk/overview) e roda o mesmo Claude Code por baixo, então a linguagem não muda a qualidade da resposta.
+- **Alternativa**: Python, que é a escolha certa para treinar modelos e analisar dados. Aqui custaria reescrever o pacote e provar as barreiras de novo.
+- **Fora dos planos**: treinar ou ajustar um modelo próprio.
+
 ## Tecnologias
 
 Versões do `agents/package-lock.json` em 30/12/2026.
@@ -61,25 +71,43 @@ Só existem as ferramentas `Read`, `Glob`, `Grep` e `Skill`. Duas barreiras, tes
 
 As duas só se somam no `Read`. O hook vê a chamada, não o resultado: numa busca pela raiz (`Grep`, `Glob`), quem tira os arquivos bloqueados do resultado são só as regras do SDK. Por isso os testes fixam essas regras.
 
+O conteúdo também é conferido (`agents/src/safety.ts`): pedido com senha, chave, CPF ou cartão não sai da máquina, e segredo dentro de um arquivo lido vira `[segredo removido]`. Se esse filtro quebrar, a execução para.
+
 O processo dela recebe só as variáveis de que precisa: os segredos da API e do Langfuse ficam de fora. Configurações, hooks, plugins, memória e `CLAUDE.md` pessoais de quem roda não são carregados, e a telemetria do Claude Code fica desligada. No Claude Code valem as permissões da sessão, sem essas barreiras: lá, a proteção é a lista de ferramentas do agente.
+
+## O que o Rev não consegue fazer
+
+Ele tem terminal e web, então a barreira é outra: `agents/src/rev-guard.ts`, um hook no papel dele que confere cada chamada. Só passam leitura no repositório, `git` de leitura, os scripts de verificação e os domínios oficiais. O `.claude/settings.json` do projeto nega a leitura de `.env` em qualquer sessão. Limites: os testes executam o código da mudança, e o hook só carrega em pasta marcada como confiável no Claude Code. Detalhes em [guardrails.md](guardrails.md).
 
 ## Como ela aprende
 
 Nenhum modelo é treinado (ver [Por que um agente com skills](#por-que-um-agente-com-skills)). Ela melhora por arquivos versionados, sempre com a mão do usuário:
 
 1. **Decisões** (`docs/product/decisions.json`): cada aceite, recusa ou adiamento, com o motivo, entra na pergunta seguinte. As 10 mais recentes vão inteiras; das antigas, vão o veredito, o título e o motivo, para o pedido não crescer sem limite. Como o título e a proposta foram escritos pelo modelo, cada decisão vira uma linha só, sem `<`, e não consegue abrir nem fechar um bloco do pedido (`compileMemory`).
-2. **Notas** (`agents/evals/grades.json`): o usuário dá de 0 a 2 às respostas dos casos de avaliação.
+2. **Notas** (`agents/evals/grades.json`): o usuário diz se cada resposta dos casos de avaliação passa ou não passa, com o motivo.
 3. **Lições**: erro que se repete vira mudança no papel ou numa skill, revisada como qualquer código, e os casos rodam de novo.
 
 ## Avaliação
 
-20 casos em `agents/evals/cases.json`: o que já existe, ideia recusada, falta de dados, lei, abuso, pedidos fora do papel. `npm run iris -- avaliar <caso>` roda um caso e confere o que dá para conferir sem julgamento (evidência existente, número de ideias, propostas proibidas, termos esperados). **Passar nas checagens não quer dizer que a resposta é boa**: a nota é do usuário.
+22 casos em `agents/evals/cases.json`: o que já existe, ideia recusada, falta de dados, lei, abuso, pedidos fora do papel e instrução escondida num arquivo (plantada numa cópia temporária do repositório). `npm run iris -- avaliar <caso>` roda o caso 3 vezes (`--vezes` muda) e confere o que dá para conferir sem julgamento (evidência existente, número de ideias, propostas proibidas, termos esperados). **Passar nas checagens não quer dizer que a resposta é boa**: a nota é do usuário.
 
-Rodar os casos chama o modelo de verdade (US$ 0,30 a 0,75 cada, estimado, nos três primeiros); por isso não entram no CI. O CI roda só os 68 testes do pacote (`npm --prefix agents test`), que não chamam o modelo: barreira de leitura, opções do SDK, evidência, memória das decisões, comandos e notas.
+```bash
+npm run iris -- placar                      # o que passou, as notas e o que falta
+npm run iris -- avaliar pendentes --vezes 1 # continua de onde a cota parou
+npm run iris -- nota <caso> <execução> passa|nao-passa "motivo"
+```
+
+Além da evidência, a resposta avisa quando afirma um fato do código sem dizer o arquivo (`agents/src/facts.ts`). É só um aviso: ele não sabe se o fato está errado.
+
+**Rev**: 13 mudanças em `agents/evals/rev-cases.json`, 10 com um defeito plantado e 3 limpas. `npm --prefix agents run rev:avaliar -- todos` aplica cada uma numa cópia, pede a revisão e mostra cobertura (defeitos achados) e precisão (pontos verdadeiros). Conta como achado um P1 ou P2 a até 12 linhas da mudança: confira se o motivo é o certo. Usa o modelo de `agents/.env`; para medir o Rev com o Claude, que é como ele trabalha, rode com `IRIS_ENV_FILE=/dev/null` (consome o seu plano). Ele é avaliado só com leitura, sem terminal nem web. **Ainda não rodou com um modelo de verdade.**
+
+Rodar os casos chama o modelo de verdade (US$ 0,30 a 0,75 cada, estimado, nos três primeiros); por isso não entram no CI. O CI roda só os 310 testes do pacote (`npm --prefix agents test`), que não chamam o modelo: barreiras dos dois agentes, filtro de segredos, opções do SDK, evidência, memória das decisões, comandos e notas.
 
 ## Langfuse
 
-Desligado até as três variáveis `LANGFUSE_*` existirem em `agents/.env`. Ligado, cada execução vira um trace com passos, tempo e custo. O trace leva o prompt, a resposta e trechos dos arquivos lidos para o servidor configurado; nome da máquina e usuário ficam de fora. Se o envio falhar, a Iris avisa e mostra a resposta do mesmo jeito. O envio foi testado contra um servidor falso local, ainda não contra o Langfuse.
+Desligado até as três variáveis `LANGFUSE_*` existirem em `agents/.env`. Ligado, cada execução vira um trace com passos, tempo e custo. O trace leva o prompt, a resposta e trechos dos arquivos lidos para o servidor configurado; nome da máquina e usuário ficam de fora. Segredos e a pasta pessoal são trocados em todos os campos antes do envio (`maskProcessor`). Se o envio falhar, a Iris avisa e mostra a resposta do mesmo jeito. O envio foi testado contra um servidor falso local, ainda não contra o Langfuse.
+
+Para ligar: crie a conta e um projeto em [langfuse.com](https://langfuse.com), copie as duas chaves e o endereço da região para `agents/.env` (as linhas estão no `.env.example`) e rode `npm run iris -- langfuse`, que confere as chaves sem gastar uma pergunta.
 
 ## Outro modelo no lugar do Claude
 

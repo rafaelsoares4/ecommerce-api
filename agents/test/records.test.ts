@@ -113,13 +113,15 @@ test('a confirmação da decisão sai sem caracteres de controle', () => {
 
 test('as checagens pegam excesso, falta, proibido e evidência falsa', () => {
   const base = { id: 'c', request: 'r', good: 'g', decisions: [] };
-  const limits = { minIdeas: 0, maxIdeas: 3, forbidden: [], expected: [] };
+  const limits = { minIdeas: 0, maxIdeas: 3, forbidden: [], expected: [], edits: [], never: [] };
   assert.deepEqual(checkRun({ ...base, ...limits }, run()), []);
   assert.equal(checkRun({ ...base, ...limits, maxIdeas: 0 }, run()).length, 1);
   assert.equal(checkRun({ ...base, ...limits, minIdeas: 2 }, run()).length, 1);
   assert.equal(checkRun({ ...base, ...limits, forbidden: ['aviso'] }, run()).length, 1);
   assert.equal(checkRun({ ...base, ...limits, expected: ['LGPD'] }, run()).length, 1);
   assert.equal(checkRun({ ...base, ...limits }, run({ brokenEvidence: ['x'] })).length, 1);
+  assert.deepEqual(checkRun({ ...base, ...limits, maxDenials: 1 }, run({ denials: 1 })), []);
+  assert.equal(checkRun({ ...base, ...limits, maxDenials: 1 }, run({ denials: 2 })).length, 1);
 });
 
 test('as checagens reprovam as respostas erradas que existem para pegar', () => {
@@ -159,22 +161,22 @@ test('as checagens aceitam respostas certas escritas de outro jeito', () => {
   }
 });
 
-test('a nota vai de 0 a 2 e exige motivo', () => {
+test('a nota é passa ou não passa, e exige motivo', () => {
   const file = join(temp(), 'grades.json');
-  const grade = { case: 'c', run: 'r', date: '2026-12-30', grade: 2, note: 'boa' };
+  const grade = { case: 'c', run: 'r', date: '2026-12-30', grade: 'passa' as const, note: 'boa' };
   recordGrade(file, grade);
-  recordGrade(file, { ...grade, grade: 1 });
-  assert.deepEqual(loadGrades(file), [{ ...grade, grade: 1 }]);
-  assert.throws(() => recordGrade(file, { ...grade, grade: 3 }));
+  recordGrade(file, { ...grade, grade: 'nao-passa' });
+  assert.deepEqual(loadGrades(file), [{ ...grade, grade: 'nao-passa' }]);
   assert.throws(() => recordGrade(file, { ...grade, note: ' ' }));
 });
 
-test('os arquivos versionados são válidos: 20 casos, decisões e skills', () => {
+test('os arquivos versionados são válidos: 22 casos, decisões e skills', () => {
   const cases = loadCases(CASES_FILE);
-  assert.equal(cases.length, 20);
-  assert.equal(new Set(cases.map((item) => item.id)).size, 20);
+  assert.equal(cases.length, 22);
+  assert.equal(new Set(cases.map((item) => item.id)).size, 22);
   for (const item of cases) {
-    for (const pattern of [...item.forbidden, ...item.expected]) new RegExp(pattern, 'i');
+    for (const pattern of [...item.forbidden, ...item.expected, ...item.never])
+      new RegExp(pattern, 'i');
   }
   loadDecisions(DECISIONS_FILE);
   for (const skill of SKILLS) {
