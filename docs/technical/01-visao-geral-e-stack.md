@@ -55,6 +55,7 @@ src/
   gateway-simulator/       # gateway de pagamento simulado: outro programa
   cli/create-admin.ts      # única forma de criar um admin
   cli/setup-storage.ts     # prepara o bucket das fotos
+  cli/seed-catalog.ts      # produtos de exemplo (dados em cli/seed/)
   generated/prisma/        # cliente gerado pelo Prisma (fora do git)
 prisma/
   schema.prisma            # modelos de persistência
@@ -132,5 +133,7 @@ Versões do `package-lock.json` em 18/12/2026.
 | `npm run db:up` / `db:down` | Sobe e derruba o Postgres e o Redis locais |
 | `npm run prisma:migrate` | `prisma migrate dev` |
 | `npm run gateway` | Gateway de pagamento simulado, em `127.0.0.1` |
+| `npm run storage:setup` | Cria o bucket das fotos |
 | `npm run admin:create` | Cria um admin (não existe rota HTTP para isso) |
+| `npm run db:seed` | Categorias, produtos e estoque de exemplo, só em banco local |
 | `npm run typecheck`, `lint`, `test`, `test:e2e` | Verificações (as mesmas do CI) |

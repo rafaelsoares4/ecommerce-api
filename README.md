@@ -17,6 +17,7 @@ npx prisma migrate deploy
 npm run storage:setup  # cria o bucket das fotos (uma vez)
 read -s ADMIN_PASSWORD && export ADMIN_PASSWORD   # a senha não fica no histórico do shell
 ADMIN_EMAIL=voce@exemplo.com npm run admin:create
+npm run db:seed        # opcional: 12 produtos de exemplo, com estoque
 npm run start:dev
 ```
 
@@ -141,6 +142,7 @@ Cada PR e cada push na `main` rodam o `.github/workflows/ci.yml`: typecheck, lin
 | `npm run iris -- "pergunta"` | Pergunta à Iris, a conselheira de produto (antes, `npm --prefix agents ci`; ver [agentes](docs/agents/README.md)) |
 | `npm run gateway` | Sobe o gateway de pagamento simulado (só na máquina local) |
 | `npm run admin:create` | Cria um admin com `ADMIN_EMAIL` e `ADMIN_PASSWORD` do ambiente |
+| `npm run db:seed` | Cria categorias, produtos e estoque de exemplo. Precisa de um admin e só aceita banco local. Pode rodar de novo: nada é duplicado, mas um produto de exemplo despublicado volta a ser publicado |
 
 ### Testcontainers com Colima
 

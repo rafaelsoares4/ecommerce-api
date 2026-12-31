@@ -31,7 +31,7 @@ src/
     health/       # GET /health
   gateway-simulator/  # gateway de pagamento de mentira: outro programa (dev e testes)
   shared/         # config, banco, Redis (e rate limit), auth (guards, JWT), erros, http
-  cli/            # scripts de operação (criar admin, preparar o armazenamento)
+  cli/            # scripts de operação (criar admin, preparar o armazenamento, produtos de exemplo)
   generated/      # cliente do Prisma (gerado, fora do git)
 ```
 

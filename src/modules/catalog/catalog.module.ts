@@ -39,8 +39,9 @@ import { ProductsService } from './products/products.service';
     ImageStorage,
     ImagesService,
   ],
-  // Fronteira do módulo: estoque, carrinho e pedidos vão consultar o catálogo por aqui.
-  exports: [ProductsService],
+  // Fronteira do módulo: estoque, carrinho e pedidos consultam o catálogo pelo ProductsService; o
+  // CategoriesService é para o script de produtos de exemplo (`src/cli`).
+  exports: [ProductsService, CategoriesService],
 })
 export class CatalogModule {}
 

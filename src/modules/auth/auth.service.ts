@@ -60,6 +60,11 @@ export class AuthService {
     return this.createUser({ email, password, role: 'ADMIN' });
   }
 
+  /** Para os scripts de `src/cli`, que gravam em nome de um admin. */
+  findActiveAdminId(): Promise<string | null> {
+    return this.repo.findActiveAdminId();
+  }
+
   async login(input: { email: string; password: string }, ip: string): Promise<TokenPair> {
     await this.limiter.hit(LOGIN_LIMITS.ip, ip);
     await this.limiter.hit(LOGIN_LIMITS.email, input.email);

@@ -25,6 +25,7 @@
     "prisma:migrate": "prisma migrate dev",
     "admin:create": "nest build && node dist/cli/create-admin.js",
     "storage:setup": "nest build && node dist/cli/setup-storage.js",
+    "db:seed": "nest build && node dist/cli/seed-catalog.js",
     "gateway": "tsc -p tsconfig.build.json && node dist/gateway-simulator/main.js",
     "iris": "node agents/src/cli.ts",
     "postinstall": "prisma generate"

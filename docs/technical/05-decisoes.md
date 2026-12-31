@@ -131,3 +131,8 @@ Cada entrada: data, decisão, contexto, alternativas consideradas e consequênci
 - **Decisão**: a API recebe o arquivo no corpo da requisição, refaz em WebP e grava num bucket de leitura pública. Em desenvolvimento e nos testes, o servidor é o Versity Gateway (Apache 2.0).
 - **Alternativas**: envio direto do navegador ao bucket com URL assinada (a API não veria o conteúdo antes de publicar); formulário `multipart` (mais uma dependência para um arquivo por vez); fotos no Postgres (cada foto da vitrine passaria pela API e pelo banco); MinIO (repositório arquivado em 2026); RustFS, SeaweedFS e Garage (mais do que o ambiente local precisa).
 - **Consequências**: trocar por S3, R2 ou outro serviço é trocar variáveis de ambiente, desde que ele aceite leitura pública por arquivo ou tenha uma CDN na frente. A conversão usa CPU da API; se o volume crescer, vira job. Um arquivo pode sobrar sem dono se a API cair entre gravar o arquivo e a linha: ocupa espaço, mas não aparece na loja.
+
+### D30. Produtos de exemplo por script, pelos casos de uso (31/12)
+- **Decisão**: `npm run db:seed` cria os produtos pelos mesmos services das rotas de gestão, publica por último e só aceita banco local. A entrada de estoque é assinada pelo admin ativo mais antigo.
+- **Alternativas**: SQL ou Prisma direto nas tabelas (pularia as regras do catálogo e o histórico de estoque); uma transação só por produto (o catálogo abre a própria, e o estoque não entraria nela).
+- **Consequências**: uma queda no meio deixa um rascunho, fora da vitrine, que a execução seguinte completa. O script não distingue esse rascunho de um produto de exemplo que o admin despublicou: os dois são publicados.

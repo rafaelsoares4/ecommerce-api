@@ -4,8 +4,8 @@
 
 | Camada | Onde | Como roda | Hoje |
 |---|---|---|---|
-| Unitários | `src/**/*.spec.ts` | `npm test` (Jest, sem banco) | 220 testes: regras puras (catálogo, fotos, carrinho, estoque, frete, pedido, cobrança, assinatura do webhook, CPF, slug, Money), casos de uso das reservas, transação compartilhada, tokens, guards, env, conversão das fotos |
-| E2E | `test/*.e2e-spec.ts` | `npm run test:e2e` (Testcontainers sobe Postgres 17 e Redis 8 por suíte) | 193 testes em 14 suítes: health, auth, auth com Redis fora do ar, IP do cliente atrás de proxy, customers, catalog, fotos (com um servidor S3 real), cart, inventory, checkout, orders, payments (com o gateway simulado por HTTP), jobs, servidor HTTP |
+| Unitários | `src/**/*.spec.ts` | `npm test` (Jest, sem banco) | 224 testes: regras puras (catálogo, fotos, carrinho, estoque, frete, pedido, cobrança, assinatura do webhook, CPF, slug, Money), casos de uso das reservas, transação compartilhada, tokens, guards, env, conversão das fotos |
+| E2E | `test/*.e2e-spec.ts` | `npm run test:e2e` (Testcontainers sobe Postgres 17 e Redis 8 por suíte) | 199 testes em 15 suítes: health, auth, auth com Redis fora do ar, IP do cliente atrás de proxy, customers, catalog, fotos (com um servidor S3 real), cart, inventory, checkout, orders, payments (com o gateway simulado por HTTP), jobs, servidor HTTP, produtos de exemplo |
 
 Regras do projeto:
 

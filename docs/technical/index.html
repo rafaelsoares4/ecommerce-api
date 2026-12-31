@@ -139,9 +139,9 @@ pre.dbml{background:var(--panel);border:1px solid var(--line);border-radius:6px;
 <div class="stats">
 <div><b>10</b><span>módulos no ar</span></div>
 <div><b>58</b><span>rotas HTTP</span></div>
-<div><b>220</b><span>testes unitários</span></div>
-<div><b>193</b><span>testes e2e em 14 suítes</span></div>
-<div><b>29</b><span>decisões registradas</span></div>
+<div><b>224</b><span>testes unitários</span></div>
+<div><b>199</b><span>testes e2e em 15 suítes</span></div>
+<div><b>30</b><span>decisões registradas</span></div>
 <div><b>1</b><span>alerta alto do npm audit, no CLI do Prisma (não carregado pela API)</span></div>
 </div>
 <div class="paths">
@@ -693,7 +693,7 @@ TableGroup payments {
 <div class="grid2">
 <div>
 <h3>Testes por suíte e2e</h3>
-<p style="color:var(--soft);font-size:15px">Postgres 17 e Redis 8 reais, via Testcontainers; nas fotos, também um servidor S3. Total: 193.</p>
+<p style="color:var(--soft);font-size:15px">Postgres 17 e Redis 8 reais, via Testcontainers; nas fotos, também um servidor S3. Total: 199.</p>
 <div class="bars" id="bars"></div>
 <div class="aside"><b>Mutação</b>Os controles importantes foram conferidos tirando o controle e vendo o teste falhar. O de concorrência do carrinho só pegou a corrida com 20 pedidos para 10 vagas.</div>
 </div>
@@ -817,7 +817,7 @@ $('tables').innerHTML=tables.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</
 const migs=[['13/12','catalog','Catálogo'],['13/12','variant_price_check','CHECK do preço'],['13/12','timestamptz','Datas em timestamptz(3)'],['14/12','identity','Usuários, tokens, perfis, endereços'],['18/12','cart','Carrinho e CHECK da quantidade'],['18/12','inventory','Estoque, CHECKs e trigger do histórico'],['18/12','reservation_hold_cap','Teto de 2 h da reserva'],['30/12','order_movement_types','Tipos SALE e RETURN'],['30/12','orders','Frete, pedidos, CHECKs e trigger'],['31/12','payments','Cobranças, eventos e reembolso'],['31/12','product_images','Fotos de produto e CHECKs']];
 $('migs').innerHTML=migs.map(([d,n,t])=>`<div class="row"><span class="d">${d}</span><div><h3>${n}</h3><p>${t}</p></div></div>`).join('');
 
-const suites=[['catalog',32],['payments',27],['auth',23],['customers',16],['inventory',18],['checkout',15],['cart',12],['orders',14],['fotos',22],['servidor HTTP',5],['jobs',4],['health',2],['IP do cliente',2],['auth com Redis fora',1]];
+const suites=[['catalog',32],['payments',27],['auth',23],['customers',16],['inventory',18],['checkout',15],['cart',12],['orders',14],['fotos',22],['produtos de exemplo',6],['servidor HTTP',5],['jobs',4],['health',2],['IP do cliente',2],['auth com Redis fora',1]];
 $('bars').innerHTML=suites.map(([n,v])=>`<div><span>${n}</span><i style="width:${v/32*100}%"></i><b>${v}</b></div>`).join('');
 
 const done=[
@@ -860,7 +860,8 @@ const adrs=[
 ['31/12','D26','O webhook avisa, o gateway decide','O aviso adianta uma consulta; quem confirma é a resposta do gateway.','arq',0],
 ['31/12','D27','Gateway simulado como outro programa','A API fala com ele por HTTP, e ele falha de propósito.','arq',1],
 ['31/12','D28','Reembolso automático e total','Pago e cancelado, ou pago tarde demais: o dinheiro volta sozinho.','dados',1],
-['31/12','D29','Fotos num armazenamento compatível com S3','A API refaz cada foto em WebP antes de guardar.','arq',0]
+['31/12','D29','Fotos num armazenamento compatível com S3','A API refaz cada foto em WebP antes de guardar.','arq',0],
+['31/12','D30','Produtos de exemplo por script','Passam pelas regras do catálogo e só entram em banco local.','dados',0]
 ];
 const draw=f=>{$('adrs').innerHTML=adrs.filter(a=>f==='all'||a[4]===f).slice().reverse().map(([d,id,t,c,,u])=>`<div class="row"><span class="d">${d}</span><div><h3>${id}. ${t}${u?'<span class="who">decisão do usuário</span>':''}</h3><p>${c}</p></div></div>`).join('')};
 draw('all');
