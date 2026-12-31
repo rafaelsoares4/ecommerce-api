@@ -1,6 +1,6 @@
 # Claude Agent SDK (TypeScript) 0.3: o que a doc oficial diz
 
-Lido em 30/12/2026, em code.claude.com ([visão geral](https://code.claude.com/docs/en/agent-sdk/overview), [referência](https://code.claude.com/docs/en/agent-sdk/typescript), [permissões](https://code.claude.com/docs/en/agent-sdk/permissions), [skills](https://code.claude.com/docs/en/agent-sdk/skills), [saída estruturada](https://code.claude.com/docs/en/agent-sdk/structured-outputs)) e langfuse.com ([integração](https://langfuse.com/integrations/frameworks/claude-agent-sdk-js)); conferido no `sdk.d.ts` da 0.3.358. A referência foi lida em parte.
+Lido em 30 e 31/12/2026, em code.claude.com ([visão geral](https://code.claude.com/docs/en/agent-sdk/overview), [referência](https://code.claude.com/docs/en/agent-sdk/typescript), [permissões](https://code.claude.com/docs/en/agent-sdk/permissions), [skills](https://code.claude.com/docs/en/agent-sdk/skills), [saída estruturada](https://code.claude.com/docs/en/agent-sdk/structured-outputs)) e langfuse.com ([integração](https://langfuse.com/integrations/frameworks/claude-agent-sdk-js)); conferido no `sdk.d.ts` da 0.3.358. A referência foi lida em parte.
 
 **Permissões**
 - `tools` define quais ferramentas nativas existem. `allowedTools` só libera sem perguntar; não restringe.
@@ -8,7 +8,11 @@ Lido em 30/12/2026, em code.claude.com ([visão geral](https://code.claude.com/d
 - `dontAsk` nega o que pediria confirmação.
 - Uma negação de `Read` vale também para os resultados de Grep e Glob. *Medido:* inclusive em subpastas (`agents/.env`). Um hook `PreToolUse` não faz isso: só vê a chamada.
 - `permissions.blockReadsOutsideWorkingDirectories` barra leitura fora da pasta. *Medido:* funciona pela opção `settings`, sem o hook.
-- `onFailure: 'block'` no hook bloqueia a chamada quando o próprio hook falha.
+- `onFailure: 'block'` no hook bloqueia a chamada quando o próprio hook falha. *Medido:* vale no `PreToolUse`; no `PostToolUse` o resultado segue para o modelo mesmo assim. Para segurar, o hook captura o erro e devolve `continue: false`.
+- `PostToolUse` pode trocar o que o modelo recebe com `updatedToolOutput`, também nas ferramentas nativas ([hooks](https://code.claude.com/docs/en/agent-sdk/hooks)). *Medido* em `Read` e `Grep`.
+- Um agente de `.claude/agents/` aceita `hooks` no frontmatter, que valem só enquanto ele roda. *Medido:* não carregam em pasta não marcada como confiável; as regras de `permissions.deny` do projeto, sim. *Medido:* com `onFailure: block` no frontmatter, junto do `matcher`, um hook que sai com 1 não bloqueia; `|| exit 2` no comando bloqueia.
+- Hooks do mesmo evento rodam em paralelo sobre a saída original: um não vê o que o outro trocou.
+- `disallowedTools` no frontmatter de um agente, com um padrão (`Bash(curl *)`), tira a ferramenta inteira.
 
 **Configuração**
 - `settingSources` ausente carrega usuário, projeto e local. `['project']` traz CLAUDE.md, skills, configurações e hooks do projeto. *Medido:* traz também o `~/.claude/CLAUDE.md` quando o projeto fica dentro da pasta do usuário; `settings.claudeMdExcludes` tira.
@@ -32,4 +36,5 @@ Lido em 30/12/2026, em code.claude.com ([visão geral](https://code.claude.com/d
 **Langfuse**
 - `@langfuse/otel` 6.3 aceita `@opentelemetry/sdk-node` de 0.202 a menos de 0.300: não subir para 0.30x.
 - Criar a instrumentação depois de `sdk.start()` e usar o `query` que ela devolve. `sdk.shutdown()` no fim envia o que falta.
+- *Medido:* a opção `mask` do `LangfuseSpanProcessor` não alcança os campos da instrumentação do Agent SDK, e sem `baseUrl` ele envia para a nuvem do Langfuse.
 - *Medido:* `shutdown()` rejeita quando o envio falha, e o `NodeSDK` manda por padrão nome e id da máquina, usuário e linha de comando (`autoDetectResources: false` desliga).
