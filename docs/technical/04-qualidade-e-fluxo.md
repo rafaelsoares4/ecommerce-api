@@ -4,13 +4,13 @@
 
 | Camada | Onde | Como roda | Hoje |
 |---|---|---|---|
-| Unitários | `src/**/*.spec.ts` | `npm test` (Jest, sem banco) | 205 testes: regras puras (catálogo, carrinho, estoque, frete, pedido, cobrança, assinatura do webhook, CPF, slug, Money), casos de uso das reservas, transação compartilhada, tokens, guards, env |
-| E2E | `test/*.e2e-spec.ts` | `npm run test:e2e` (Testcontainers sobe Postgres 17 e Redis 8 por suíte) | 168 testes em 12 suítes: health, auth, auth com Redis fora do ar, customers, catalog, cart, inventory, checkout, orders, payments (com o gateway simulado por HTTP), jobs, servidor HTTP |
+| Unitários | `src/**/*.spec.ts` | `npm test` (Jest, sem banco) | 224 testes: regras puras (catálogo, fotos, carrinho, estoque, frete, pedido, cobrança, assinatura do webhook, CPF, slug, Money), casos de uso das reservas, transação compartilhada, tokens, guards, env, conversão das fotos |
+| E2E | `test/*.e2e-spec.ts` | `npm run test:e2e` (Testcontainers sobe Postgres 17 e Redis 8 por suíte) | 199 testes em 15 suítes: health, auth, auth com Redis fora do ar, IP do cliente atrás de proxy, customers, catalog, fotos (com um servidor S3 real), cart, inventory, checkout, orders, payments (com o gateway simulado por HTTP), jobs, servidor HTTP, produtos de exemplo |
 
 Regras do projeto:
 
 - Feature entra com teste; bug em fluxo importante entra com teste que reproduz a falha.
-- **O teste precisa falhar quando o código está errado.** Os controles importantes foram conferidos por mutação (tirar o controle e ver o teste falhar): limites de rate limit, falha fechada do Redis, `@IgnoreAccessToken`, `findOptions` na transação, `bodyParser: false`, trava do carrinho, trava do saldo ao reservar, condição do UPDATE de baixa, trava do carrinho ao tirar item (sem ela, deadlock e 500), teto da reserva (também tirando e pondo o item), limite de taxa do carrinho, trava do carrinho no checkout, trava do pedido, ordem das travas de saldo, conferência do total, prazo do pagamento, dono do pedido, teto de pedidos pendentes, status da conta e revogação da família no refresh, segunda conferência da `Idempotency-Key`, `orders:write` nas rotas de envio, entrega e cancelamento, e status `PENDING` no vencimento. Em pagamentos: trava da cobrança, conferência da transição, aviso que chega durante a consulta, chave de idempotência no gateway, devolução do pagamento recusado e marca de reembolso no pedido.
+- **O teste precisa falhar quando o código está errado.** Os controles importantes foram conferidos por mutação (tirar o controle e ver o teste falhar): limites de rate limit, falha fechada do Redis, `@IgnoreAccessToken`, `findOptions` na transação, `bodyParser: false`, trava do carrinho, trava do saldo ao reservar, condição do UPDATE de baixa, trava do carrinho ao tirar item (sem ela, deadlock e 500), teto da reserva (também tirando e pondo o item), limite de taxa do carrinho, trava do carrinho no checkout, trava do pedido, ordem das travas de saldo, conferência do total, prazo do pagamento, dono do pedido, teto de pedidos pendentes, status da conta e revogação da família no refresh, segunda conferência da `Idempotency-Key`, `orders:write` nas rotas de envio, entrega e cancelamento, e status `PENDING` no vencimento. Em pagamentos: trava da cobrança, conferência da transição, aviso que chega durante a consulta, chave de idempotência no gateway, devolução do pagamento recusado e marca de reembolso no pedido. Em fotos: imagem fora da rota de envio, contagem de bytes, fechamento da conexão, 401 legível no meio do envio, pasta pública, segunda conferência do máximo, arquivo do envio recusado, arquivo da foto apagada, permissões, ordem e foto da cor que saiu de linha.
 - **Teste de concorrência** precisa de mais pedidos simultâneos do que vagas, com folga: com 6 pedidos para 1 vaga a corrida não aparecia e o teste passava sem a trava; com 20 para 10, falha nas três rodadas sem ela. Quando nem isso basta, o teste segura uma trava anterior (as linhas dos carrinhos) e solta todos os pedidos de uma vez: o de reservas do estoque pegava a corrida 1 vez em 3 e passou a pegar 3 em 3.
 - **Regra no banco** (CHECK, índice parcial) tem e2e que tenta violá-la direto pelo Prisma.
 - `--throw-deprecation` no e2e: um aviso de depreciação vira falha (pegou o uso concorrente do cliente pg dentro de transação).
@@ -46,11 +46,12 @@ Já feito:
 | Validação | DTO Zod em toda entrada, `strictObject` nos corpos de auth, customers e carrinho (o catálogo ainda usa `z.object`, que descarta campo extra), limites de tamanho, regras semânticas no service |
 | Lógica de negócio | Preço e total no servidor, limites por cliente com trava de linha, regras repetidas no banco |
 | Pagamentos | Valor do pedido gravado, webhook com HMAC sobre o corpo cru e tolerância de 5 min, estado sempre conferido no gateway, chaves de idempotência |
-| HTTP | 64 KiB, só JSON, headers de segurança, `no-store`, `requestTimeout` |
+| Fotos | Leitura depois dos guards, 10 MB, 40 megapixels, só JPEG/PNG/WebP pelo conteúdo, arquivo refeito em WebP, bucket sem listagem |
+| HTTP | 64 KiB, só JSON (imagem só na rota de envio), headers de segurança, `no-store`, `requestTimeout` |
 | Banco | Timeouts de statement e de transação ociosa; SQL cru só com template parametrizado |
 | Dependências | `npm audit --omit=dev`: em 30/12, 1 alerta alto em `mysql2`, que só vem junto do CLI do `prisma` e não é carregado (o banco é Postgres); a correção sugerida é ir ao Prisma 8 |
 
-Pendente antes do primeiro deploy: log estruturado com eventos de segurança (ASVS 16.3), roles separadas no Postgres, ACL e TLS no Redis, Dockerfile endurecido, limpeza de `refresh_tokens` expirados (job a criar), `trustProxy` e agrupamento IPv6 /64 nos limites por IP. Também a limpeza de `payment_events` antigos e a imagem de produção sem o `gateway-simulator`.
+Pendente antes do primeiro deploy: log estruturado com eventos de segurança (ASVS 16.3), roles separadas no Postgres, ACL e TLS no Redis, Dockerfile endurecido, limpeza de `refresh_tokens` expirados (job a criar), `TRUSTED_PROXIES` com o endereço do proxy e agrupamento IPv6 /64 nos limites por IP. Também a limpeza de `payment_events` antigos e a imagem de produção sem o `gateway-simulator`.
 
 ## Fluxo de trabalho
 

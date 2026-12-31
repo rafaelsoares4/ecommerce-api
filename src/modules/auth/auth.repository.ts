@@ -26,6 +26,16 @@ export class AuthQueries {
     return this.db.user.findUnique({ where: { id }, select: credentialsSelect });
   }
 
+  /** O admin ativo mais antigo. */
+  async findActiveAdminId(): Promise<string | null> {
+    const admin = await this.db.user.findFirst({
+      where: { role: 'ADMIN', status: 'ACTIVE' },
+      orderBy: { id: 'asc' },
+      select: { id: true },
+    });
+    return admin?.id ?? null;
+  }
+
   /**
    * Cria o usuário; o cliente ganha o perfil na mesma escrita aninhada (atômica). É a única
    * escrita do auth numa tabela do módulo customers (ver ARCHITECTURE.md).

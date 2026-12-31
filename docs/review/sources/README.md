@@ -17,6 +17,7 @@ O Rev decide com base nestas fontes, nesta ordem. Quando duas fontes discordam, 
 | [zod-typescript.md](zod-typescript.md) | Zod 4.6, TypeScript 5.9 | zod.dev, typescriptlang.org, typescript-eslint.io |
 | [redis-ioredis.md](redis-ioredis.md) | Redis 8, ioredis 5.11 | github.com/redis/ioredis |
 | [bullmq.md](bullmq.md) | BullMQ 6.9 | docs.bullmq.io |
+| [images-s3.md](images-s3.md) | sharp 0.35, @aws-sdk/client-s3 3.1200, Versity Gateway 1.12 | sharp.pixelplumbing.com, docs.aws.amazon.com, github.com/aws/aws-sdk-js-v3, github.com/versity/versitygw |
 | [security-owasp.md](security-owasp.md) | OWASP ASVS 5.0.0, API Top 10 2023, cheat sheets | github.com/OWASP/ASVS, owasp.org, cheatsheetseries.owasp.org |
 | [infra.md](infra.md) | Node 24, Fastify 5.12, PostgreSQL 17, Redis 8, Docker | nodejs.org, fastify.dev, postgresql.org/docs/17, redis.io, cheatsheetseries.owasp.org |
 | [github-actions-npm.md](github-actions-npm.md) | GitHub Actions (ubuntu-latest), npm 11.19 | docs.github.com, docs.npmjs.com |

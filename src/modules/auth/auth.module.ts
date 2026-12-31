@@ -7,7 +7,7 @@ import { PasswordHasher } from './password-hasher';
 
 /**
  * Identidade: contas, senhas e sessões. Exporta o AuthService para o módulo customers
- * desativar contas e para o script de criação de admin.
+ * desativar contas e para os scripts de `src/cli` (criar admin, produtos de exemplo).
  */
 @Module({
   imports: [AuthzModule],

@@ -1,10 +1,18 @@
 import type { StockStatus } from '../../inventory/inventory.module';
 import { Money } from '../../../shared/money/money';
 import { variantLabel } from './catalog-rules';
-import type { ProductRecord } from './products.types';
+import type { ImageRecord, ProductRecord } from './products.types';
+
+/** Endereço público do arquivo de uma foto. */
+export type ImageUrl = (productId: string, imageId: string) => string;
+
+export function toImageView(productId: string, image: ImageRecord, urlOf: ImageUrl) {
+  const { id, alt, width, height, option } = image;
+  return { id, url: urlOf(productId, id), alt, width, height, option };
+}
 
 /** Visão de gestão: tudo, inclusive rascunhos e variantes arquivadas. */
-export function toAdminView(product: ProductRecord) {
+export function toAdminView(product: ProductRecord, urlOf: ImageUrl) {
   const optionNames = product.options.map((o) => o.name);
   return {
     id: product.id,
@@ -22,19 +30,26 @@ export function toAdminView(product: ProductRecord) {
       status: v.status,
       options: v.selection,
     })),
+    images: product.images.map((image) => toImageView(product.id, image, urlOf)),
     createdAt: product.createdAt,
     updatedAt: product.updatedAt,
   };
 }
 
 /**
- * Visão da vitrine: só variantes ativas, e só os valores de opção que alguma delas usa
- * (o seletor não oferece "Preto" se nenhuma variante preta está à venda). Cada variante diz
+ * Visão da vitrine: só variantes ativas, e só os valores de opção (e as fotos deles) que alguma
+ * delas usa (o seletor não oferece "Preto" se nenhuma variante preta está à venda). Cada variante diz
  * a situação do estoque (disponível, últimas unidades, esgotada), nunca a quantidade.
  */
-export function toPublicView(product: ProductRecord, stock: ReadonlyMap<string, StockStatus>) {
+export function toPublicView(
+  product: ProductRecord,
+  stock: ReadonlyMap<string, StockStatus>,
+  urlOf: ImageUrl,
+) {
   const optionNames = product.options.map((o) => o.name);
   const variants = product.variants.filter((v) => v.status === 'ACTIVE');
+  const onSale = (name: string, value: string) =>
+    variants.some((variant) => variant.selection[name] === value);
   return {
     id: product.id,
     name: product.name,
@@ -45,9 +60,7 @@ export function toPublicView(product: ProductRecord, stock: ReadonlyMap<string, 
     inStock: variants.some((v) => (stock.get(v.id) ?? 'OUT_OF_STOCK') !== 'OUT_OF_STOCK'),
     options: product.options.map((o) => ({
       name: o.name,
-      values: o.values
-        .map((v) => v.value)
-        .filter((value) => variants.some((variant) => variant.selection[o.name] === value)),
+      values: o.values.map((v) => v.value).filter((value) => onSale(o.name, value)),
     })),
     variants: variants.map((v) => ({
       id: v.id,
@@ -57,5 +70,8 @@ export function toPublicView(product: ProductRecord, stock: ReadonlyMap<string, 
       options: v.selection,
       stock: stock.get(v.id) ?? 'OUT_OF_STOCK',
     })),
+    images: product.images
+      .filter(({ option }) => !option || onSale(option.name, option.value))
+      .map((image) => toImageView(product.id, image, urlOf)),
   };
 }

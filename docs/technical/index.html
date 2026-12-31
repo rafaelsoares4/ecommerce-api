@@ -108,7 +108,7 @@ pre.dbml{background:var(--panel);border:1px solid var(--line);border-radius:6px;
 <g font-family="Schibsted Grotesk,system-ui,sans-serif" fill="currentColor">
 <rect x="20" y="16" width="480" height="48" rx="6" fill="none" stroke="currentColor" stroke-width="2.5"/>
 <text x="260" y="38" text-anchor="middle" font-weight="800" font-size="17">Fastify · 64 KiB · só JSON · headers</text>
-<text x="260" y="56" text-anchor="middle" font-size="13">requestTimeout 30 s · no-store · trustProxy off</text>
+<text x="260" y="56" text-anchor="middle" font-size="13">requestTimeout 120 s · no-store · trustProxy restrito</text>
 <line x1="260" y1="64" x2="260" y2="90" stroke="currentColor" stroke-width="2" marker-end="url(#ar)"/>
 <rect x="60" y="92" width="400" height="40" rx="6" fill="#1f4fff" stroke="none"/>
 <text x="260" y="117" text-anchor="middle" font-weight="700" font-size="15" fill="#fff">JwtAuthGuard → PermissionsGuard → pipe Zod</text>
@@ -138,10 +138,10 @@ pre.dbml{background:var(--panel);border:1px solid var(--line);border-radius:6px;
 <div class="in">
 <div class="stats">
 <div><b>10</b><span>módulos no ar</span></div>
-<div><b>54</b><span>rotas HTTP</span></div>
-<div><b>205</b><span>testes unitários</span></div>
-<div><b>168</b><span>testes e2e em 12 suítes</span></div>
-<div><b>28</b><span>decisões registradas</span></div>
+<div><b>58</b><span>rotas HTTP</span></div>
+<div><b>224</b><span>testes unitários</span></div>
+<div><b>199</b><span>testes e2e em 15 suítes</span></div>
+<div><b>30</b><span>decisões registradas</span></div>
 <div><b>1</b><span>alerta alto do npm audit, no CLI do Prisma (não carregado pela API)</span></div>
 </div>
 <div class="paths">
@@ -212,7 +212,7 @@ pre.dbml{background:var(--panel);border:1px solid var(--line);border-radius:6px;
 
 <section class="band" id="dados">
 <div class="in">
-<h2>Dados: as regras que o banco garante, em nove migrações</h2>
+<h2>Dados: as regras que o banco garante, em onze migrações</h2>
 <div class="grid2">
 <div class="scroll"><table class="stack">
 <thead><tr><th>Tabela</th><th>Chave</th><th>Regra no banco</th></tr></thead>
@@ -229,7 +229,7 @@ pre.dbml{background:var(--panel);border:1px solid var(--line);border-radius:6px;
 
 <section class="band alt" id="banco">
 <div class="in">
-<h2>Banco de dados: dezenove tabelas, cada uma com um módulo dono</h2>
+<h2>Banco de dados: vinte tabelas, cada uma com um módulo dono</h2>
 <p>Diagrama gerado do <code>docs/technical/schema.dbml</code>, no formato do <a href="https://dbdiagram.io/d">dbdiagram.io</a>: copie o DBML abaixo e cole lá para editar, mover as tabelas ou exportar em PNG, PDF ou SQL. A fonte da verdade continua sendo o <code>prisma/schema.prisma</code> e as migrações.</p>
 <div class="er" id="er" aria-label="Diagrama entidade-relacionamento"></div>
 <div class="legend"><span><b>PK</b> chave primária</span><span><b style="color:var(--emd)">FK</b> chave estrangeira</span><span><b>UQ</b> única</span><span><b>1 — N</b> um para muitos</span><span><b>1 — 1</b> um para um</span><span>Faixas = módulo dono</span></div>
@@ -331,6 +331,22 @@ Table variant_option_values {
 
   indexes {
     (variant_id, option_value_id) [pk]
+    option_value_id
+  }
+}
+
+Table product_images {
+  id uuid [pk]
+  product_id uuid [not null, ref: &gt; products.id, note: 'ON DELETE RESTRICT']
+  option_value_id uuid [ref: &gt; option_values.id, note: 'ON DELETE RESTRICT; nulo: vale para o produto todo']
+  alt text [not null, note: 'CHECK: não vazio']
+  width int [not null, note: 'CHECK (width &gt; 0)']
+  height int [not null, note: 'CHECK (height &gt; 0)']
+  position int [not null, note: 'CHECK (position &gt;= 0); a menor é a capa']
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (product_id, position)
     option_value_id
   }
 }
@@ -629,6 +645,7 @@ TableGroup catalog {
   option_values
   product_variants
   variant_option_values
+  product_images
 }
 
 TableGroup auth {
@@ -676,7 +693,7 @@ TableGroup payments {
 <div class="grid2">
 <div>
 <h3>Testes por suíte e2e</h3>
-<p style="color:var(--soft);font-size:15px">Postgres 17 e Redis 8 reais, via Testcontainers. Total: 89.</p>
+<p style="color:var(--soft);font-size:15px">Postgres 17 e Redis 8 reais, via Testcontainers; nas fotos, também um servidor S3. Total: 199.</p>
 <div class="bars" id="bars"></div>
 <div class="aside"><b>Mutação</b>Os controles importantes foram conferidos tirando o controle e vendo o teste falhar. O de concorrência do carrinho só pegou a corrida com 20 pedidos para 10 vagas.</div>
 </div>
@@ -755,6 +772,7 @@ const stack=[
 ['Zod + nestjs-zod','4.6.7 / 5.6.0','Validação','DTOs e .env; strictObject em auth, customers e carrinho.'],
 ['@nestjs/jwt','11.0.2','Access token','HS256; o 12 é só ESM.'],
 ['@node-rs/argon2','2.2.2','Senhas','argon2id m=19 MiB, t=2, p=1.'],
+['sharp + cliente S3','0.35.6 / 3.1200','Fotos','Refaz em WebP e guarda num bucket; em desenvolvimento, Versity Gateway.'],
 ['Jest + Testcontainers','30.5.2 / 12.2.2','Testes','Unitários sem banco; e2e com containers reais.']
 ];
 $('stackcards').innerHTML=stack.map(([n,v,r,w])=>`<div class="card"><h3>${n}</h3><span class="v">${v}</span> · ${r}<p>${w}</p></div>`).join('');
@@ -763,7 +781,7 @@ const mods=[
 ['health','—','GET /health consulta Postgres e Redis; 503 aponta o que caiu.'],
 ['auth','users, refresh_tokens','Cadastro, login, refresh com rotação e reuso que revoga a família, logout. Rate limit por IP e por email. Admin só por script.'],
 ['customers','customer_profiles, addresses','Perfil com CPF validado e único, até 10 endereços com um padrão, gestão pelo admin sem CPF na lista.'],
-['catalog','categories, products, variantes e opções','Até 3 opções e 100 variantes, combinação única, máquina de estados, nada se apaga. Exporta snapshots de variante.'],
+['catalog','categories, products, variantes, opções e fotos','Até 3 opções e 100 variantes, combinação única, máquina de estados. Até 10 fotos por produto, refeitas em WebP. Exporta snapshots de variante.'],
 ['cart','carts, cart_items','Preço sempre do servidor, 1 a 10 unidades, até 50 itens, reserva o estoque por 30 min na mesma transação do item.'],
 ['inventory','inventory_levels, stock_movements, stock_reservations','Hexagonal. Entradas e ajustes com motivo e autor, histórico só de inclusão, reservas com trava do saldo e teto de 2 h; a vitrine vê só a situação.'],
 ['shipping','shipping_rates','Camadas. Frete por UF, com valor padrão e frete grátis a partir de um subtotal.'],
@@ -777,6 +795,7 @@ const tables=[
 ['categories','id (UUID v7)','slug único; pai RESTRICT'],
 ['products','id','slug único; índice (status, id)'],
 ['product_variants','id','sku único; (product_id, options_key) único; CHECK price_cents ≥ 0'],
+['product_images','id','CHECK de posição, tamanho e texto alternativo'],
 ['users','id','email único; CHECK minúsculo e sem espaços'],
 ['refresh_tokens','id','token_hash único'],
 ['customer_profiles','user_id','CPF único'],
@@ -795,10 +814,10 @@ const tables=[
 ];
 $('tables').innerHTML=tables.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('');
 
-const migs=[['13/12','catalog','Catálogo'],['13/12','variant_price_check','CHECK do preço'],['13/12','timestamptz','Datas em timestamptz(3)'],['14/12','identity','Usuários, tokens, perfis, endereços'],['18/12','cart','Carrinho e CHECK da quantidade'],['18/12','inventory','Estoque, CHECKs e trigger do histórico'],['18/12','reservation_hold_cap','Teto de 2 h da reserva'],['30/12','order_movement_types','Tipos SALE e RETURN'],['30/12','orders','Frete, pedidos, CHECKs e trigger'],['31/12','payments','Cobranças, eventos e reembolso']];
+const migs=[['13/12','catalog','Catálogo'],['13/12','variant_price_check','CHECK do preço'],['13/12','timestamptz','Datas em timestamptz(3)'],['14/12','identity','Usuários, tokens, perfis, endereços'],['18/12','cart','Carrinho e CHECK da quantidade'],['18/12','inventory','Estoque, CHECKs e trigger do histórico'],['18/12','reservation_hold_cap','Teto de 2 h da reserva'],['30/12','order_movement_types','Tipos SALE e RETURN'],['30/12','orders','Frete, pedidos, CHECKs e trigger'],['31/12','payments','Cobranças, eventos e reembolso'],['31/12','product_images','Fotos de produto e CHECKs']];
 $('migs').innerHTML=migs.map(([d,n,t])=>`<div class="row"><span class="d">${d}</span><div><h3>${n}</h3><p>${t}</p></div></div>`).join('');
 
-const suites=[['catalog',32],['payments',27],['auth',21],['customers',16],['inventory',18],['checkout',15],['cart',12],['orders',13],['servidor HTTP',5],['jobs',4],['health',2],['auth com Redis fora',1]];
+const suites=[['catalog',32],['payments',27],['auth',23],['customers',16],['inventory',18],['checkout',15],['cart',12],['orders',14],['fotos',22],['produtos de exemplo',6],['servidor HTTP',5],['jobs',4],['health',2],['IP do cliente',2],['auth com Redis fora',1]];
 $('bars').innerHTML=suites.map(([n,v])=>`<div><span>${n}</span><i style="width:${v/32*100}%"></i><b>${v}</b></div>`).join('');
 
 const done=[
@@ -810,7 +829,7 @@ const done=[
 ['Banco','Timeouts de statement e de transação ociosa; SQL só parametrizado']
 ];
 $('secdone').innerHTML=done.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('');
-$('secpend').innerHTML=['Log estruturado com eventos de segurança (ASVS 16.3)','Roles separadas no Postgres','ACL e TLS no Redis','Dockerfile endurecido','Limpeza de refresh_tokens expirados','trustProxy e agrupamento IPv6 /64','Limpeza de payment_events antigos'].map(t=>`<li>${t}</li>`).join('');
+$('secpend').innerHTML=['Log estruturado com eventos de segurança (ASVS 16.3)','Roles separadas no Postgres','ACL e TLS no Redis','Dockerfile endurecido','Limpeza de refresh_tokens expirados','TRUSTED_PROXIES do deploy e agrupamento IPv6 /64','Limpeza de payment_events antigos'].map(t=>`<li>${t}</li>`).join('');
 
 const adrs=[
 ['12/12','D1','Monólito modular em NestJS','Fronteiras por exports; extrair um módulo depois é trocar a chamada por mensagem.','arq',0],
@@ -840,7 +859,9 @@ const adrs=[
 ['30/12','D25','BullMQ com o Postgres como fonte da verdade','A fila só guarda o agendamento.','arq',0],
 ['31/12','D26','O webhook avisa, o gateway decide','O aviso adianta uma consulta; quem confirma é a resposta do gateway.','arq',0],
 ['31/12','D27','Gateway simulado como outro programa','A API fala com ele por HTTP, e ele falha de propósito.','arq',1],
-['31/12','D28','Reembolso automático e total','Pago e cancelado, ou pago tarde demais: o dinheiro volta sozinho.','dados',1]
+['31/12','D28','Reembolso automático e total','Pago e cancelado, ou pago tarde demais: o dinheiro volta sozinho.','dados',1],
+['31/12','D29','Fotos num armazenamento compatível com S3','A API refaz cada foto em WebP antes de guardar.','arq',0],
+['31/12','D30','Produtos de exemplo por script','Passam pelas regras do catálogo e só entram em banco local.','dados',0]
 ];
 const draw=f=>{$('adrs').innerHTML=adrs.filter(a=>f==='all'||a[4]===f).slice().reverse().map(([d,id,t,c,,u])=>`<div class="row"><span class="d">${d}</span><div><h3>${id}. ${t}${u?'<span class="who">decisão do usuário</span>':''}</h3><p>${c}</p></div></div>`).join('')};
 draw('all');
@@ -857,6 +878,7 @@ product_options:[40,360,[['id','PK'],['product_id','FK'],['name','']]],
 option_values:[40,490,[['id','PK'],['option_id','FK'],['value','']]],
 product_variants:[250,200,[['id','PK'],['product_id','FK'],['sku','UQ'],['price_cents','≥ 0']]],
 variant_option_values:[250,400,[['variant_id','PK FK'],['option_value_id','PK FK']]],
+product_images:[250,520,[['id','PK'],['product_id','FK'],['option_value_id','FK'],['position','≥ 0']]],
 carts:[500,70,[['user_id','PK FK']]],
 cart_items:[500,160,[['user_id','PK FK'],['variant_id','PK FK'],['quantity','1–10']]],
 inventory_levels:[500,370,[['variant_id','PK FK'],['on_hand','≥ 0']]],
@@ -875,7 +897,7 @@ payment_events:[40,860,[['id','PK'],['payment_id','FK'],['type','']]]
 };
 const refs=[
 ['products','categories','N'],['product_options','products','N'],['option_values','product_options','N'],
-['product_variants','products','N'],['variant_option_values','product_variants','N'],['variant_option_values','option_values','N'],
+['product_variants','products','N'],['variant_option_values','product_variants','N'],['variant_option_values','option_values','N'],['product_images','products','N'],['product_images','option_values','N'],
 ['cart_items','carts','N'],['cart_items','product_variants','N'],['carts','users','1'],
 ['inventory_levels','product_variants','1'],['stock_movements','inventory_levels','N'],['stock_movements','users','N'],
 ['stock_reservations','inventory_levels','N'],['refresh_tokens','users','N'],['customer_profiles','users','1'],['addresses','users','N'],

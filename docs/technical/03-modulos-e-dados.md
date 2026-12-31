@@ -13,7 +13,7 @@ A lista completa de rotas está no [README](../../README.md#rotas). Aqui, o que 
 | Rota | Comportamento |
 |---|---|
 | `POST /auth/register` | Cria `users` (papel `CUSTOMER`) e `customer_profiles` numa escrita aninhada; devolve os tokens (201). 10 cadastros por IP por hora. |
-| `POST /auth/login` | Email + senha → access token e refresh token. Mesma resposta (401) para email inexistente, senha errada e conta desativada; o hash roda mesmo sem usuário (tempo parecido). 20 tentativas por IP e 5 por email em 15 min. |
+| `POST /auth/login` | Email + senha → access token e refresh token. Mesma resposta (401) para email inexistente, senha errada e conta desativada; o hash roda mesmo sem usuário (tempo parecido). 10 tentativas por IP e 5 por email em 15 min. |
 | `POST /auth/refresh` | Troca o refresh token por um par novo (rotação). |
 | `POST /auth/logout` | Revoga a família do refresh token (204). |
 
@@ -43,7 +43,7 @@ A lista completa de rotas está no [README](../../README.md#rotas). Aqui, o que 
 
 ## catalog (camadas)
 
-**Dono de**: `categories`, `products`, `product_options`, `option_values`, `product_variants`, `variant_option_values`.
+**Dono de**: `categories`, `products`, `product_options`, `option_values`, `product_variants`, `variant_option_values`, `product_images`.
 
 - **Produto × variante**: produto é o que aparece na vitrine; variante é o que se vende (SKU, preço). Todo produto tem ao menos uma variante; sem variação, uma variante sem opções.
 - **Opções normalizadas**: até 3 opções por produto (ex.: Cor, Tamanho), até 50 valores cada, até 100 variantes. Cada variante aponta para um valor de cada opção; `options_key` ("Cor=Azul|Tamanho=M") com `@@unique([productId, optionsKey])` impede combinação repetida.
@@ -51,6 +51,9 @@ A lista completa de rotas está no [README](../../README.md#rotas). Aqui, o que 
 - **Nada se apaga**: produtos e variantes são arquivados, porque pedidos e carrinhos apontam para eles.
 - **Vitrine** (`GET /products`, `/products/:slug`, `/categories`): só produtos ativos com variante ativa; lista com o menor preço; paginação por cursor (até 50). Categoria-pai lista os produtos das subcategorias.
 - **Gestão** (`/admin/*`, `catalog:write`): inclui rascunhos e arquivados.
+- **Fotos** (`images/`): até 10 por produto, com texto alternativo obrigatório e, se for o caso, o valor de opção que mostram (Cor = Azul). A primeira é a capa. A vitrine esconde a foto de um valor que nenhuma variante ativa usa. Endereço do arquivo: `products/<produto>/<foto>.webp`, que nunca muda de conteúdo (cache de um ano).
+  - **Envio**: guards → leitura (10 MB) → conferência do produto → `sharp` (WebP, lado maior até 2.000 px, sem metadados) → armazenamento → transação que trava o produto, conta as fotos de novo e grava. Se a regra recusa, o arquivo é apagado; se o banco falha, ele fica e vai para o log, porque a linha pode ter sido gravada.
+  - **Exclusão**: a linha sai primeiro, o arquivo depois. Se o armazenamento falhar, o arquivo que sobrou fica registrado no log.
 - **Preço**: centavos inteiros (`Money`), 0 a 100.000.000; CHECK `price_cents >= 0`.
 - **Erros**: regra violada 422; slug, SKU ou combinação repetidos 409 (pela constraint única); entrada inválida 400.
 - **Exporta** `ProductsService`, com `getVariantSnapshots(ids)` para outros módulos: SKU, preço, nome e slug do produto, opções e `purchasable` (variante ativa de produto ativo).
@@ -140,6 +143,8 @@ erDiagram
   categories ||--o{ products : ""
   products ||--o{ product_options : ""
   product_options ||--o{ option_values : ""
+  products ||--o{ product_images : ""
+  option_values ||--o{ product_images : ""
   products ||--o{ product_variants : ""
   product_variants ||--o{ variant_option_values : ""
   option_values ||--o{ variant_option_values : ""
@@ -169,6 +174,7 @@ O diagrama completo, com colunas, chaves e as regras escritas à mão, está em 
 | `categories` | `id` (UUID v7) | `slug` único; pai com `RESTRICT` |
 | `products` | `id` | `slug` único; índices `(status, id)` e `category_id` |
 | `product_variants` | `id` | `sku` único; `(product_id, options_key)` único; CHECK `price_cents >= 0` |
+| `product_images` | `id` | CHECK `position >= 0`, lados maiores que 0 e `alt` preenchido; índices `(product_id, position)` e `option_value_id`; FKs com `RESTRICT` |
 | `users` | `id` | `email` único; CHECK email minúsculo e sem espaços nas pontas |
 | `refresh_tokens` | `id` | `token_hash` único; índices `user_id`, `family_id` |
 | `customer_profiles` | `user_id` | `document` (CPF) único |
@@ -199,5 +205,6 @@ O diagrama completo, com colunas, chaves e as regras escritas à mão, está em 
 | `20261230175904_order_movement_types` | Tipos `SALE` e `RETURN` (sozinhos: o Postgres não usa valor novo de enum na transação que o cria) |
 | `20261230175905_orders` | Frete e pedidos; CHECKs e trigger (à mão) |
 | `20261231120000_payments` | Cobranças, eventos e `orders.refunded_at`; CHECKs e índice parcial (à mão) |
+| `20261231170000_product_images` | Fotos de produto; CHECKs (à mão) |
 
 Migração nova sai de `npm run prisma:migrate -- --create-only --name <nome>`; regra que o schema não expressa (CHECK, índice parcial) é acrescentada à mão no SQL, com um comentário e um e2e que tenta violar a regra.

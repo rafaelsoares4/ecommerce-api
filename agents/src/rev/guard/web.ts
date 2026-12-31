@@ -9,6 +9,8 @@ export const REVIEW_DOMAINS = [
   'typescript-eslint.io',
   'github.com',
   'docs.bullmq.io',
+  'sharp.pixelplumbing.com',
+  'docs.aws.amazon.com',
   'owasp.org',
   'cheatsheetseries.owasp.org',
   'nodejs.org',

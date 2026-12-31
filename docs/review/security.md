@@ -56,7 +56,7 @@ Fontes e detalhes: [sources/security-owasp.md](sources/security-owasp.md).
 
 - Segredo só pelo env validado, sem default no código, sem valor real no `.env.example`, nunca em log ou resposta (13.3.1).
 - Toda resposta sai com `Cache-Control: no-store`, `X-Content-Type-Options: nosniff` e os headers anti-frame, pelo hook de `src/shared/http/http-server.ts` (14.3.2). Rota pública que queira cache (vitrine) define o próprio `Cache-Control` de propósito.
-- Corpo com `Content-Type` diferente de JSON (inclusive formulário e `text/plain`): 415; corpo acima do limite: 413. Os dois têm e2e. O `FastifyAdapter` do Nest registra um parser de formulário por conta própria: por isso a aplicação sobe com `HTTP_APP_OPTIONS` (`bodyParser: false`).
+- Corpo com `Content-Type` diferente de JSON (exceto imagem em rota com `IMAGE_UPLOAD`; inclusive formulário e `text/plain`): 415; corpo acima do limite: 413. Os dois têm e2e. O `FastifyAdapter` do Nest registra um parser de formulário por conta própria: por isso a aplicação sobe com `HTTP_APP_OPTIONS` (`bodyParser: false`).
 - CORS desligado enquanto não houver front; depois, origens explícitas.
 - Docs da API (Swagger) e rotas de operação só expostas de propósito (13.4.5).
 
@@ -71,6 +71,13 @@ Fontes e detalhes: [sources/security-owasp.md](sources/security-owasp.md).
 
 - SQL só parametrizado (ver prisma-postgres.md). Nada de `eval`, `new Function`, `child_process` com entrada de usuário.
 - Nenhum dado de usuário montando caminho de arquivo sem normalizar e restringir à pasta.
+
+## Envio de arquivo (V5)
+
+- Rota de envio exige permissão, e o corpo só é lido **depois** dos guards, com limite contado byte a byte (o `Content-Length` é só um atalho). Ler antes é P1: um anônimo encheria a memória.
+- O tipo vem do conteúdo, nunca do `Content-Type` nem do nome. Imagem é refeita pelo `ImageProcessor`; guardar o arquivo recebido como veio é P1.
+- Nome e caminho gerados pela API. Limite de pixels e de tempo na conversão.
+- Bucket: o público só lê (`s3:GetObject`); listar, gravar e apagar exigem a chave. A leitura pública vale só para `products/*`. Política mais aberta que isso é P1.
 
 ## Dados pessoais (LGPD, V14)
 

@@ -4,6 +4,7 @@ import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testconta
 import { RedisContainer, type StartedRedisContainer } from '@testcontainers/redis';
 import type Redis from 'ioredis';
 import { execFileSync } from 'node:child_process';
+import type { TestImageStorage } from './image-storage';
 
 export const ADMIN_EMAIL = 'admin@e2e.test';
 export const ADMIN_PASSWORD = 'senha-do-admin-e2e';
@@ -26,7 +27,12 @@ export interface TestApp {
 
 /** Sobe Postgres e Redis reais, aplica as migrações e inicia a aplicação inteira. */
 export async function startTestApp(
-  options: { jobs?: boolean; gatewayUrl?: string } = {},
+  options: {
+    jobs?: boolean;
+    gatewayUrl?: string;
+    trustedProxies?: string[];
+    imageStorage?: TestImageStorage;
+  } = {},
 ): Promise<TestApp> {
   const [postgres, redis] = await Promise.all([
     new PostgreSqlContainer('postgres:17-alpine').start(),
@@ -41,6 +47,11 @@ export async function startTestApp(
   process.env.PAYMENT_GATEWAY_URL = options.gatewayUrl ?? 'http://127.0.0.1:9';
   process.env.PAYMENT_GATEWAY_API_KEY = GATEWAY_API_KEY;
   process.env.PAYMENT_WEBHOOK_SECRETS = WEBHOOK_SECRET;
+  const storage = options.imageStorage;
+  process.env.STORAGE_ENDPOINT = storage?.endpoint ?? 'http://127.0.0.1:9';
+  process.env.STORAGE_ACCESS_KEY_ID = storage?.accessKeyId ?? 'sem-armazenamento';
+  process.env.STORAGE_SECRET_ACCESS_KEY = storage?.secretAccessKey ?? 'sem-armazenamento';
+  process.env.IMAGES_PUBLIC_URL = `${process.env.STORAGE_ENDPOINT}/${storage?.bucket ?? 'x'}`;
 
   execFileSync('npx', ['prisma', 'migrate', 'deploy'], { env: process.env, stdio: 'pipe' });
 
@@ -53,7 +64,7 @@ export async function startTestApp(
   const { configureHttpApp, createHttpAdapter, HTTP_APP_OPTIONS } =
     await import('../../src/shared/http/http-server.js');
   const app = moduleRef.createNestApplication<NestFastifyApplication>(
-    createHttpAdapter(),
+    createHttpAdapter(options.trustedProxies ?? []),
     HTTP_APP_OPTIONS,
   );
   configureHttpApp(app);

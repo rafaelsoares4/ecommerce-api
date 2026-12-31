@@ -10,6 +10,7 @@ Monólito modular em NestJS. O sistema é um processo só, dividido em módulos 
 | Linguagem | TypeScript 5.9, `strict` |
 | Banco | PostgreSQL 17 via Prisma 7 (driver adapter `@prisma/adapter-pg`) |
 | Cache e filas | Redis 8 (`ioredis`; jobs com BullMQ 6) |
+| Fotos | `sharp` 0.35 (conversão) e armazenamento compatível com S3 (`@aws-sdk/client-s3`) |
 | Validação | Zod 4 (`nestjs-zod` nos DTOs e no pipe global; Zod puro no `.env`) |
 | Testes | Jest; e2e com Testcontainers e supertest |
 
@@ -18,7 +19,7 @@ Monólito modular em NestJS. O sistema é um processo só, dividido em módulos 
 ```
 src/
   modules/
-    catalog/      # categorias, produtos, variantes → camadas (regras puras em catalog-rules.ts)
+    catalog/      # categorias, produtos, variantes, fotos → camadas (regras puras em *-rules.ts)
     customers/    # perfil, endereços, gestão       → camadas
     auth/         # contas, senhas, sessões         → camadas
     cart/         # carrinho                        → camadas
@@ -30,7 +31,7 @@ src/
     health/       # GET /health
   gateway-simulator/  # gateway de pagamento de mentira: outro programa (dev e testes)
   shared/         # config, banco, Redis (e rate limit), auth (guards, JWT), erros, http
-  cli/            # scripts de operação (criar admin)
+  cli/            # scripts de operação (criar admin, preparar o armazenamento, produtos de exemplo)
   generated/      # cliente do Prisma (gerado, fora do git)
 ```
 
@@ -92,8 +93,8 @@ O RBAC não cobre **autorização por recurso** (um cliente ver só os próprios
 - **Contas** (`users`, do módulo auth): email normalizado (trim + minúsculas, com CHECK no banco), senha em **argon2id** (m=19 MiB, t=2, p=1), papel `ADMIN` ou `CUSTOMER`, status `ACTIVE` ou `DISABLED`. Admin só é criado pelo script `npm run admin:create`, nunca por HTTP.
 - **Access token**: JWT HS256 de 15 min com `sub`, `role`, `typ: 'access'`, `iss`, `aud` e `exp`; a verificação fixa o algoritmo. Não é revogado: expira.
 - **Refresh token**: opaco, 256 bits, guardado só o SHA-256, vale 30 dias desde o login. Cada uso troca por um novo (rotação, `UPDATE` condicional); usar um token já trocado revoga a **família** (a sessão daquele login), o que derruba quem roubou e quem perdeu. Logout revoga a família; desativar a conta revoga todas.
-- **Login**: mesma resposta (401) para email inexistente, senha errada e conta desativada, e o hash roda mesmo sem usuário. Rate limit no Redis (janela fixa, falha fechado): 20 tentativas por IP e 5 por email em 15 min (o login certo zera só o contador do email); 10 cadastros por IP por hora. Passou do limite: 429 com `Retry-After`.
-- **Limites por IP e deploy**: valem porque a API recebe a conexão direto (Fastify sem `trustProxy`). Atrás de um proxy, todos os clientes dividiriam o IP dele: ligar `trustProxy` restrito aos saltos do proxy, nunca `true`. No IPv6, agrupar por /64 quando houver deploy real.
+- **Login**: mesma resposta (401) para email inexistente, senha errada e conta desativada, e o hash roda mesmo sem usuário. Rate limit no Redis (janela fixa, falha fechado): 10 tentativas por IP e 5 por email em 15 min (o login certo zera só o contador do email); 10 cadastros por IP por hora. Passou do limite: 429 com `Retry-After`.
+- **IP do cliente**: sem `TRUSTED_PROXIES` (padrão), é o do socket, e o `X-Forwarded-For` é ignorado. Atrás de proxy, listar ali **cada salto** entre o cliente e a API, como o proxy com TLS e o servidor do front (IPv4 ou faixa de /8 a /32); se faltar um, todos os clientes dividem o IP dele. Quem está na lista precisa **acrescentar** o IP de quem conectou no fim do `X-Forwarded-For`, nunca só repassar o que recebeu, ou o cliente escolhe o próprio IP. No IPv6, agrupar por /64 quando houver deploy real.
 - **Pendência**: `refresh_tokens` cresce a cada renovação e nada apaga as linhas expiradas ou revogadas; falta um job de limpeza em `modules/jobs`.
 - **Perfil e endereços** (`customer_profiles` e `addresses`, do módulo customers): CPF com dígitos verificadores, único, com no máximo 5 alterações por hora (o 409 de CPF repetido não pode virar oráculo de quem é cliente); até 10 endereços, no máximo um padrão (índice único parcial). As escritas de endereço travam o perfil (`FOR NO KEY UPDATE`) para o teto e o padrão valerem com pedidos simultâneos. Endereço de outro cliente responde 404.
 - **Gestão**: a lista do admin não traz CPF nem telefone (LGPD); o detalhe traz.
@@ -106,6 +107,7 @@ O RBAC não cobre **autorização por recurso** (um cliente ver só os próprios
 - **Concorrência**: operações que dependem da contagem de variantes ativas (publicar, arquivar variante) travam a linha do produto (`SELECT … FOR UPDATE`) dentro da transação.
 - **Nada se apaga**: produtos e variantes são arquivados, porque pedidos apontam para eles.
 - **Erros**: regra violada → 422; slug, SKU ou combinação repetidos → 409 (pela constraint única do banco); entrada inválida → 400 com a lista de campos.
+- **Fotos**: até 10 por produto, com texto alternativo obrigatório (até 200 caracteres) e, se for o caso, o valor de opção que mostram. A primeira da ordem é a capa. A vitrine esconde a foto de um valor que nenhuma variante ativa usa. Produto arquivado não recebe foto nova.
 
 ## Carrinho
 
@@ -179,7 +181,8 @@ O RBAC não cobre **autorização por recurso** (um cliente ver só os próprios
 ## Segurança
 
 - **Alvo: OWASP ASVS 5.0 nível 2.** O checklist de revisão está em [docs/review/security.md](docs/review/security.md) e o de infraestrutura em [docs/review/infra.md](docs/review/infra.md); os resumos das fontes oficiais, em `docs/review/sources/`.
-- **Servidor HTTP** (`src/shared/http/http-server.ts`, usado pelo `main.ts` e pelo e2e): corpo até 64 KiB (413 acima), só JSON (415 para formulário, texto ou outro tipo; o Nest sobe com `bodyParser: false` e o parser de `text/plain` do Fastify é removido), `requestTimeout` de 30 s, `trustProxy` desligado, e toda resposta com `Cache-Control: no-store`, `nosniff` e os headers anti-frame. CORS desligado enquanto não houver front. HSTS e TLS ficam no proxy do deploy.
+- **Servidor HTTP** (`src/shared/http/http-server.ts`, usado pelo `main.ts` e pelo e2e): corpo até 64 KiB (413 acima), só JSON (415 para formulário, texto ou outro tipo; imagem, só nas rotas com `IMAGE_UPLOAD`; o Nest sobe com `bodyParser: false` e o parser de `text/plain` do Fastify é removido), `requestTimeout` de 120 s (conta o envio do corpo: uma foto de 10 MB passa numa conexão de 0,7 Mbps), `trustProxy` só para os endereços de `TRUSTED_PROXIES` (vazio por padrão), e toda resposta com `Cache-Control: no-store`, `nosniff` e os headers anti-frame. CORS desligado enquanto não houver front. HSTS e TLS ficam no proxy do deploy.
+- **Fotos de produto** (`catalog/images`): só `catalog:write` envia. O corpo chega ao controller como stream e só é lido depois dos guards, com limite de 10 MB. Numa recusa antes do fim do envio, o resto é descartado se o tamanho declarado cabe no limite (fechar a conexão esconderia o 401 do cliente); acima dele, a conexão fecha. O arquivo é reconhecido pelo conteúdo (JPEG, PNG ou WebP; os outros leitores do `sharp` ficam desligados), limitado a 40 megapixels e refeito em WebP: o original nunca é guardado, e os metadados saem. O nome é nosso. No bucket, o público só lê arquivo por arquivo, e só na pasta `products/`; listar e gravar exigem a chave. Nenhuma chamada ao armazenamento acontece dentro de uma transação do banco.
 - **Banco**: `statement_timeout` de 10 s e `idle_in_transaction_session_timeout` de 15 s em cada conexão.
 - **Pendências antes do primeiro deploy**: log estruturado com os eventos de segurança (login, 403, tentativas de passar de limite; ASVS 16.3), roles separadas no Postgres (migração × aplicação), ACL, TLS, `maxmemory-policy noeviction` e persistência no Redis (exigências do BullMQ), e a imagem Docker conforme o infra.md.
 

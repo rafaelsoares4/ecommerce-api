@@ -11,11 +11,13 @@ API de e-commerce em TypeScript: monólito modular com NestJS, Fastify, Prisma, 
 
 ```bash
 npm install            # também gera o cliente do Prisma
-cp .env.example .env   # e troque o JWT_SECRET: openssl rand -hex 32
-npm run db:up          # Postgres na porta 5433 e Redis na 6380
+cp .env.example .env   # troque o JWT_SECRET (openssl rand -hex 32) e confira as variáveis das fotos, abaixo
+npm run db:up          # Postgres na porta 5433, Redis na 6380 e armazenamento de fotos na 7070
 npx prisma migrate deploy
+npm run storage:setup  # cria o bucket das fotos (uma vez)
 read -s ADMIN_PASSWORD && export ADMIN_PASSWORD   # a senha não fica no histórico do shell
 ADMIN_EMAIL=voce@exemplo.com npm run admin:create
+npm run db:seed        # opcional: 12 produtos de exemplo, com estoque
 npm run start:dev
 ```
 
@@ -42,6 +44,32 @@ curl localhost:3334/simulator/pay -H 'content-type: application/json' -d '{"pixC
 
 `PUT /simulator/faults` simula problemas: `failNext`, `loseNextResponses`, `delayMs` e `webhookCopies` (0 perde os avisos). As cobranças ficam em memória e somem quando ele para.
 
+### Fotos de produto
+
+As fotos ficam num armazenamento compatível com S3; em desenvolvimento, o [Versity Gateway](https://github.com/versity/versitygw) do `docker-compose.yml`. A API não sobe sem estas variáveis no `.env`:
+
+```bash
+STORAGE_ENDPOINT=http://localhost:7070
+STORAGE_ACCESS_KEY_ID=ecommerce
+STORAGE_SECRET_ACCESS_KEY=ecommerce-local-only
+IMAGES_PUBLIC_URL=http://localhost:7070/product-images
+```
+
+`STORAGE_REGION` (`us-east-1`) e `STORAGE_BUCKET` (`product-images`) são opcionais. `IMAGES_PUBLIC_URL` é de onde o navegador lê as fotos: em produção, a CDN. O envio leva o arquivo no corpo, sem formulário. Confira o tamanho antes de enviar: acima de 10 MB a API fecha a conexão, e o cliente pode ver um erro de rede em vez do 413. Envie também o `Content-Length`: num stream repassado sem ele, uma recusa (como o 401 do login vencido) também pode parecer erro de rede.
+
+```bash
+curl -X POST "localhost:3333/admin/products/$PRODUCT_ID/images?alt=Teclado%20azul&option=Cor&value=Azul" \
+  -H "authorization: Bearer $TOKEN" -H 'content-type: image/jpeg' --data-binary @foto.jpg
+```
+
+### Atrás de um proxy ou do front
+
+`TRUSTED_PROXIES` (opcional) lista os IPv4 ou faixas que podem informar o IP do cliente no `X-Forwarded-For`. Vazio, vale o IP da conexão. Liste cada salto entre o cliente e a API (o proxy e o servidor do front); se faltar um, todos os clientes dividem os limites de login e cadastro. Cada salto precisa acrescentar no fim do header o IP de quem conectou, nunca só repassar o que recebeu, ou o cliente escolhe o próprio IP:
+
+```bash
+TRUSTED_PROXIES=10.0.0.5,10.0.1.0/24
+```
+
 ## Rotas
 
 | Rota | Acesso | O que faz |
@@ -63,13 +91,16 @@ curl localhost:3334/simulator/pay -H 'content-type: application/json' -d '{"pixC
 | `GET /admin/customers?cursor=&limit=`, `GET /admin/customers/:id` | `customers:read` | Clientes (a lista sem CPF e telefone) |
 | `PATCH /admin/customers/:id/status` | `customers:read` + `customers:write` | Ativa ou desativa (desativar encerra as sessões) |
 | `GET /categories` | público | Árvore de categorias |
-| `GET /products?category=&cursor=&limit=` | público | Vitrine: produtos publicados, com o menor preço e se há estoque |
-| `GET /products/:slug` | público | Produto com opções e variantes à venda, cada uma com a situação do estoque |
+| `GET /products?category=&cursor=&limit=` | público | Vitrine: produtos publicados, com a capa, o menor preço e se há estoque |
+| `GET /products/:slug` | público | Produto com fotos, opções e variantes à venda, cada uma com a situação do estoque |
 | `POST /admin/categories`, `PATCH /admin/categories/:id` | `catalog:write` | Gestão de categorias |
 | `GET/POST /admin/products`, `GET/PATCH /admin/products/:id` | `catalog:write` | Gestão de produtos (inclui rascunhos e arquivados) |
 | `POST /admin/products/:id/{publish,unpublish,archive,restore}` | `catalog:write` | Mudança de status |
 | `POST /admin/products/:id/variants` | `catalog:write` | Nova variante (aceita valor novo de opção existente) |
 | `PATCH /admin/variants/:id`, `POST /admin/variants/:id/{archive,restore}` | `catalog:write` | Preço e status da variante |
+| `POST /admin/products/:id/images?alt=&option=&value=` | `catalog:write` | Envia uma foto (JPEG, PNG ou WebP no corpo, até 10 MB; 10 por produto) |
+| `PUT /admin/products/:id/images/order` | `catalog:write` | Ordem das fotos; a primeira é a capa |
+| `PATCH/DELETE /admin/images/:id` | `catalog:write` | Texto alternativo e opção da foto; exclusão |
 | `GET /admin/inventory/:variantId` | `inventory:read` | Saldo, reservado, disponível e últimos movimentos da variante |
 | `POST /admin/inventory/:variantId/movements` | `inventory:read` + `inventory:write` | Entrada ou ajuste de estoque, com motivo |
 | `GET /admin/shipping/rates` | `shipping:read` | Frete por UF, valor padrão e mínimo para frete grátis |
@@ -105,11 +136,13 @@ Cada PR e cada push na `main` rodam o `.github/workflows/ci.yml`: typecheck, lin
 | `npm run typecheck` | Checagem de tipos sem gerar arquivos |
 | `npm test` | Testes unitários |
 | `npm run test:e2e` | Testes e2e com Postgres e Redis reais (Testcontainers, precisa do Docker) |
-| `npm run db:up` / `npm run db:down` | Sobe e derruba o Postgres e o Redis do `docker-compose.yml` |
+| `npm run db:up` / `npm run db:down` | Sobe e derruba o Postgres, o Redis e o armazenamento do `docker-compose.yml` |
+| `npm run storage:setup` | Cria o bucket das fotos, com leitura pública de cada arquivo |
 | `npm run prisma:migrate` | Cria e aplica uma migração a partir do `prisma/schema.prisma` |
 | `npm run iris -- "pergunta"` | Pergunta à Iris, a conselheira de produto (antes, `npm --prefix agents ci`; ver [agentes](docs/agents/README.md)) |
 | `npm run gateway` | Sobe o gateway de pagamento simulado (só na máquina local) |
 | `npm run admin:create` | Cria um admin com `ADMIN_EMAIL` e `ADMIN_PASSWORD` do ambiente |
+| `npm run db:seed` | Cria categorias, produtos e estoque de exemplo. Precisa de um admin e só aceita banco local. Pode rodar de novo: nada é duplicado, mas um produto de exemplo despublicado volta a ser publicado |
 
 ### Testcontainers com Colima
 

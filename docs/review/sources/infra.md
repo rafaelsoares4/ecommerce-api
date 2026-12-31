@@ -29,7 +29,7 @@ Fontes: [Server](https://fastify.dev/docs/latest/Reference/Server/), [ContentTyp
 | Opção | Padrão | Nota |
 |---|---|---|
 | `bodyLimit` | 1 MiB ✓ | Acima disso, `FST_ERR_CTP_BODY_TOO_LARGE` (413). |
-| `requestTimeout` | 0 | A doc pede valor não zero sem proxy na frente. O projeto usa 30 s. |
+| `requestTimeout` | 0 | A doc pede valor não zero sem proxy na frente. Conta o corpo inteiro; o projeto usa 120 s, por causa das fotos. |
 | `connectionTimeout` | 0 |  |
 | `keepAliveTimeout` | 72 s | Só HTTP/1. |
 | `handlerTimeout` | 0 | Existe na 5.12 ✓ (503 e `request.signal` abortado, cancelamento cooperativo). |

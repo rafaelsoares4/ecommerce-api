@@ -6,6 +6,10 @@ import {
 } from './categories/categories.controller';
 import { CategoriesRepository } from './categories/categories.repository';
 import { CategoriesService } from './categories/categories.service';
+import { ImageProcessor } from './images/image-processor';
+import { ImageStorage } from './images/image-storage';
+import { AdminImagesController, AdminProductImagesController } from './images/images.controller';
+import { ImagesService } from './images/images.service';
 import {
   AdminProductsController,
   AdminVariantsController,
@@ -23,10 +27,21 @@ import { ProductsService } from './products/products.service';
     ProductsController,
     AdminProductsController,
     AdminVariantsController,
+    AdminProductImagesController,
+    AdminImagesController,
   ],
-  providers: [CategoriesRepository, CategoriesService, ProductsRepository, ProductsService],
-  // Fronteira do módulo: estoque, carrinho e pedidos vão consultar o catálogo por aqui.
-  exports: [ProductsService],
+  providers: [
+    CategoriesRepository,
+    CategoriesService,
+    ProductsRepository,
+    ProductsService,
+    ImageProcessor,
+    ImageStorage,
+    ImagesService,
+  ],
+  // Fronteira do módulo: estoque, carrinho e pedidos consultam o catálogo pelo ProductsService; o
+  // CategoriesService é para o script de produtos de exemplo (`src/cli`).
+  exports: [ProductsService, CategoriesService],
 })
 export class CatalogModule {}
 
