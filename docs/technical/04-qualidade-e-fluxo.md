@@ -4,13 +4,13 @@
 
 | Camada | Onde | Como roda | Hoje |
 |---|---|---|---|
-| Unitários | `src/**/*.spec.ts` | `npm test` (Jest, sem banco) | 147 testes: regras puras (catálogo, carrinho, estoque, frete, pedido, CPF, slug, Money), casos de uso das reservas, transação compartilhada, tokens, guards, env |
-| E2E | `test/*.e2e-spec.ts` | `npm run test:e2e` (Testcontainers sobe Postgres 17 e Redis 8 por suíte) | 139 testes em 11 suítes: health, auth, auth com Redis fora do ar, customers, catalog, cart, inventory, checkout, orders, jobs, servidor HTTP |
+| Unitários | `src/**/*.spec.ts` | `npm test` (Jest, sem banco) | 152 testes: regras puras (catálogo, carrinho, estoque, frete, pedido, CPF, slug, Money), casos de uso das reservas, transação compartilhada, tokens, guards, env |
+| E2E | `test/*.e2e-spec.ts` | `npm run test:e2e` (Testcontainers sobe Postgres 17 e Redis 8 por suíte) | 141 testes em 11 suítes: health, auth, auth com Redis fora do ar, customers, catalog, cart, inventory, checkout, orders, jobs, servidor HTTP |
 
 Regras do projeto:
 
 - Feature entra com teste; bug em fluxo importante entra com teste que reproduz a falha.
-- **O teste precisa falhar quando o código está errado.** Os controles importantes foram conferidos por mutação (tirar o controle e ver o teste falhar): limites de rate limit, falha fechada do Redis, `@IgnoreAccessToken`, `findOptions` na transação, `bodyParser: false`, trava do carrinho, trava do saldo ao reservar, condição do UPDATE de baixa, trava do carrinho ao tirar item (sem ela, deadlock e 500), teto da reserva (também tirando e pondo o item), limite de taxa do carrinho, trava do carrinho no checkout, trava do pedido, ordem das travas de saldo, conferência do total, prazo do pagamento, dono do pedido e teto de pedidos pendentes.
+- **O teste precisa falhar quando o código está errado.** Os controles importantes foram conferidos por mutação (tirar o controle e ver o teste falhar): limites de rate limit, falha fechada do Redis, `@IgnoreAccessToken`, `findOptions` na transação, `bodyParser: false`, trava do carrinho, trava do saldo ao reservar, condição do UPDATE de baixa, trava do carrinho ao tirar item (sem ela, deadlock e 500), teto da reserva (também tirando e pondo o item), limite de taxa do carrinho, trava do carrinho no checkout, trava do pedido, ordem das travas de saldo, conferência do total, prazo do pagamento, dono do pedido, teto de pedidos pendentes, status da conta e revogação da família no refresh, segunda conferência da `Idempotency-Key`, `orders:write` nas rotas de envio, entrega e cancelamento, e status `PENDING` no vencimento.
 - **Teste de concorrência** precisa de mais pedidos simultâneos do que vagas, com folga: com 6 pedidos para 1 vaga a corrida não aparecia e o teste passava sem a trava; com 20 para 10, falha nas três rodadas sem ela. Quando nem isso basta, o teste segura uma trava anterior (as linhas dos carrinhos) e solta todos os pedidos de uma vez: o de reservas do estoque pegava a corrida 1 vez em 3 e passou a pegar 3 em 3.
 - **Regra no banco** (CHECK, índice parcial) tem e2e que tenta violá-la direto pelo Prisma.
 - `--throw-deprecation` no e2e: um aviso de depreciação vira falha (pegou o uso concorrente do cliente pg dentro de transação).
