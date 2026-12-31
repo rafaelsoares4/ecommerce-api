@@ -134,9 +134,9 @@ describe('Frete e checkout (e2e, Postgres e Redis reais)', () => {
       const responses = await Promise.all(
         Array.from({ length: 5 }, () => customer.place(2990, key).then((r) => r)),
       );
-      const created = responses.filter((r) => r.status === 201);
-      expect(new Set(created.map((r) => (r.body as OrderBody).id)).size).toBe(1);
-      expect(responses.map((r) => r.status).filter((s) => s >= 500)).toEqual([]);
+      // Todos recebem o pedido: um 409 aqui faria o cliente comprar de novo com outra chave.
+      expect(responses.map((r) => r.status)).toEqual([201, 201, 201, 201, 201]);
+      expect(new Set(responses.map((r) => (r.body as OrderBody).id)).size).toBe(1);
       expect(await shop.level(variant.id)).toMatchObject({ onHand: 10, reserved: 1 });
     });
 

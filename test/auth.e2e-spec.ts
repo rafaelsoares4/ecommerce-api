@@ -233,6 +233,24 @@ describe('Auth (e2e, Postgres e Redis reais)', () => {
       const res = await login(email, password).expect(401);
       expect(res.body.message).toBe('Email ou senha inválidos');
     });
+
+    it('a sessão que escapou da revogação não renova e é encerrada', async () => {
+      const prisma = ctx.app.get(PrismaService);
+      const { accessToken, refreshToken } = await register();
+      const { id: userId } = (await me(accessToken)).body as { id: string };
+      const { familyId, expiresAt } = await prisma.refreshToken.findFirstOrThrow({
+        where: { userId },
+      });
+      // Outro token vivo da mesma sessão: o usado morre de qualquer jeito, este só com a família.
+      await prisma.refreshToken.create({
+        data: { userId, familyId, expiresAt, tokenHash: `irmao-${userId}` },
+      });
+      // Direto no banco, sem revogar: como um login que terminou logo depois da desativação.
+      await prisma.user.update({ where: { id: userId }, data: { status: 'DISABLED' } });
+
+      await refresh(refreshToken).expect(401);
+      expect(await prisma.refreshToken.count({ where: { userId, revokedAt: null } })).toBe(0);
+    });
   });
 
   describe('regras do banco escritas à mão na migração', () => {
