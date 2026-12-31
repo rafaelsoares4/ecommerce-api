@@ -23,6 +23,7 @@ export interface OrderBody {
   paidAt: string | null;
   cancelReason: string | null;
   refundPending: boolean;
+  refundedAt: string | null;
   items: { variantId: string; sku: string; unitPriceCents: number; quantity: number }[];
   address: Record<string, unknown>;
   history: { status?: string; to?: string; actorId?: string | null }[];

@@ -1,5 +1,6 @@
 import { OrderLifecycle } from '../src/modules/orders/application/order-lifecycle';
 import { PaymentRefusedError } from '../src/modules/orders/domain/order';
+import { ROLE_PERMISSIONS } from '../src/shared/auth/permissions';
 import { PrismaService } from '../src/shared/database/prisma.service';
 import { openShop, type OrderBody, type Shop } from './support/shop';
 import { startTestApp, type TestApp } from './support/test-app';
@@ -196,6 +197,25 @@ describe('Pedidos (e2e, Postgres e Redis reais)', () => {
       for (const action of ['ship', 'deliver', 'cancel']) {
         await customer.post(`/admin/orders/${id}/${action}`).expect(403);
       }
+    });
+
+    it('quem só lê pedidos não envia, não entrega e não cancela', async () => {
+      const variant = await shop.newVariant();
+      const customer = await shop.newCustomer();
+      const { id } = await shop.order(customer, variant.id, 1);
+      await lifecycle.confirmPayment(id);
+
+      // Nenhum papel de hoje tem só leitura: o do cliente ganha orders:read durante o teste.
+      const role = jest.replaceProperty(ROLE_PERMISSIONS, 'CUSTOMER', ['orders:read']);
+      try {
+        await customer.get(`/admin/orders/${id}`).expect(200);
+        for (const action of ['ship', 'deliver', 'cancel']) {
+          await customer.post(`/admin/orders/${id}/${action}`).expect(403);
+        }
+      } finally {
+        role.restore();
+      }
+      expect((await customer.get(`/me/orders/${id}`)).body).toMatchObject({ status: 'PAID' });
     });
 
     it('listas paginam do mais novo ao mais antigo; a do admin filtra por status', async () => {

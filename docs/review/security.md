@@ -47,7 +47,10 @@ Fontes e detalhes: [sources/security-owasp.md](sources/security-owasp.md).
 ## SSRF (API7) e integrações (API10)
 
 - URL externa só de lista fixa/config; nunca uma URL vinda do usuário em `fetch`.
-- Webhook: assinatura conferida sobre o corpo cru, com tolerância de horário e dedup pelo id do evento; payload validado com Zod.
+- [ ] Webhook: assinatura conferida sobre o corpo cru **antes** de interpretar o JSON, com tolerância de horário e dedup pelo id do evento; payload validado com Zod; 2xx só com o evento gravado. Aceitar sem assinatura é **P1**.
+- [ ] Dinheiro só muda de estado pelo que o gateway responde a uma consulta nossa, com valor, moeda e referência conferidos. Confirmar pelo conteúdo do aviso é **P1**.
+- [ ] Escrita no gateway leva chave de idempotência estável (derivada do id da cobrança). Chave nova a cada tentativa é **P1**: cobra ou devolve duas vezes.
+- [ ] Chamada externa com timeout, sem seguir redirecionamento e com a resposta validada.
 
 ## Configuração e HTTP (API8, V4, V13)
 

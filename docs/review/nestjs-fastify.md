@@ -33,7 +33,7 @@ Versões travadas: Nest 11 (o 12 é só ESM e o `nestjs-zod` não suporta), Fast
 - [ ] Plugins Fastify (`@fastify/helmet`, `@fastify/cors`, `@fastify/rate-limit`, `@fastify/cookie`) registrados com `app.register(...)` antes do `listen`; plugins Express (`helmet`, `cors` do Express, `cookie-parser`) **não funcionam** aqui.
 - [ ] Tipos de request: `FastifyRequest` / `FastifyReply` (não os do Express). Campos novos no request entram por *declaration merging* (`declare module 'fastify'`), como o `principal`.
 - [ ] `bodyLimit` padrão de 1 MiB; upload ou webhook com corpo maior exige limite explícito na rota.
-- [ ] Webhook que valida assinatura precisa do **corpo cru**: `rawBody: true` na criação do app; nunca reserializar o JSON para conferir a assinatura.
+- [ ] Webhook que valida assinatura precisa do **corpo cru**: `@RouteConfig(RAW_BODY)` na rota (`shared/http/http-server.ts`), que entrega o corpo como Buffer. O `rawBody: true` do Nest não funciona aqui, porque a aplicação sobe com `bodyParser: false`. Nunca reserializar o JSON para conferir a assinatura.
 - [ ] `listen({ port, host: '0.0.0.0' })` (dentro de container, `localhost` não recebe conexão).
 - [ ] `requestTimeout` padrão é 0 (sem limite): sem proxy reverso na frente, definir um valor.
 - [ ] `@nestjs/throttler`: `ttl` em **milissegundos**; sem `ThrottlerGuard` registrado nada é limitado; contagem em memória é por réplica.

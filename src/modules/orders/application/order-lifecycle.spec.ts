@@ -18,6 +18,7 @@ describe('OrderLifecycle.cancelExpired', () => {
           status: 'PENDING',
           expiresAt: now,
           paidAt: null,
+          refundedAt: null,
           items: [],
         }),
       updateStatus: (id: string, change: StatusUpdate) => {
@@ -42,4 +43,41 @@ describe('OrderLifecycle.cancelExpired', () => {
     expect(failure.message).toContain('Pedido b');
     expect(failure.cause).toBe(cause);
   });
+
+  it.each(['PAID', 'CANCELED'] as const)(
+    'pedido que virou %s entre a busca e a trava fica como está',
+    async (status) => {
+      const now = new Date('2026-12-30T12:00:00Z');
+      const updateStatus = jest.fn(() => Promise.resolve());
+      const restock = jest.fn(() => Promise.resolve());
+      const releaseAll = jest.fn(() => Promise.resolve());
+      const orders: Partial<OrderRepository> = {
+        findExpired: () => Promise.resolve(['a']),
+        lock: () => Promise.resolve(true),
+        findForChange: (id) =>
+          Promise.resolve({
+            id,
+            userId: 'u',
+            status,
+            expiresAt: now,
+            paidAt: status === 'PAID' ? now : null,
+            refundedAt: null,
+            items: [],
+          }),
+        updateStatus,
+      };
+      const lifecycle = new OrderLifecycle(
+        orders as OrderRepository,
+        { run: (work) => work() },
+        { now: () => now },
+        { restock } as unknown as StockLevels,
+        { releaseAll } as unknown as StockReservations,
+      );
+
+      await expect(lifecycle.cancelExpired()).resolves.toBe(0);
+      expect(updateStatus).not.toHaveBeenCalled();
+      expect(restock).not.toHaveBeenCalled();
+      expect(releaseAll).not.toHaveBeenCalled();
+    },
+  );
 });

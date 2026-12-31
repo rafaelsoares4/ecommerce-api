@@ -19,6 +19,7 @@ const summarySelect = {
   totalCents: true,
   expiresAt: true,
   paidAt: true,
+  refundedAt: true,
   cancelReason: true,
   createdAt: true,
 } satisfies Prisma.OrderSelect;
@@ -102,6 +103,7 @@ export class PrismaOrderRepository implements OrderRepository {
         status: true,
         expiresAt: true,
         paidAt: true,
+        refundedAt: true,
         items: { select: { variantId: true, quantity: true } },
       },
     });
@@ -120,6 +122,10 @@ export class PrismaOrderRepository implements OrderRepository {
       },
       select: { id: true },
     });
+  }
+
+  async markRefunded(id: string, refundedAt: Date): Promise<void> {
+    await this.db.order.update({ where: { id }, data: { refundedAt }, select: { id: true } });
   }
 
   async find(id: string, ownerId?: string): Promise<Order | null> {
@@ -192,6 +198,7 @@ function toSummary(row: SummaryRow): OrderSummary {
     totalCents: Number(row.totalCents),
     expiresAt: row.expiresAt,
     paidAt: row.paidAt,
+    refundedAt: row.refundedAt,
     cancelReason: row.cancelReason,
     createdAt: row.createdAt,
   };

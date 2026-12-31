@@ -8,6 +8,9 @@ import { execFileSync } from 'node:child_process';
 export const ADMIN_EMAIL = 'admin@e2e.test';
 export const ADMIN_PASSWORD = 'senha-do-admin-e2e';
 
+export const GATEWAY_API_KEY = 'e2e-gateway-key-'.padEnd(64, 'x');
+export const WEBHOOK_SECRET = 'e2e-webhook-secret-'.padEnd(64, 'x');
+
 export interface TestApp {
   app: NestFastifyApplication;
   /** Access token de um admin criado pelo AuthService (como faz o `npm run admin:create`). */
@@ -22,7 +25,9 @@ export interface TestApp {
 }
 
 /** Sobe Postgres e Redis reais, aplica as migrações e inicia a aplicação inteira. */
-export async function startTestApp(options: { jobs?: boolean } = {}): Promise<TestApp> {
+export async function startTestApp(
+  options: { jobs?: boolean; gatewayUrl?: string } = {},
+): Promise<TestApp> {
   const [postgres, redis] = await Promise.all([
     new PostgreSqlContainer('postgres:17-alpine').start(),
     new RedisContainer('redis:8-alpine').start(),
@@ -32,6 +37,10 @@ export async function startTestApp(options: { jobs?: boolean } = {}): Promise<Te
   // Desligados por padrão: o agendador cancelaria pedidos vencidos no meio de um teste.
   process.env.JOBS_ENABLED = String(options.jobs ?? false);
   process.env.JWT_SECRET = 'e2e-jwt-secret-'.padEnd(64, 'x');
+  // Sem gateway, a porta 9 recusa a conexão na hora.
+  process.env.PAYMENT_GATEWAY_URL = options.gatewayUrl ?? 'http://127.0.0.1:9';
+  process.env.PAYMENT_GATEWAY_API_KEY = GATEWAY_API_KEY;
+  process.env.PAYMENT_WEBHOOK_SECRETS = WEBHOOK_SECRET;
 
   execFileSync('npx', ['prisma', 'migrate', 'deploy'], { env: process.env, stdio: 'pipe' });
 

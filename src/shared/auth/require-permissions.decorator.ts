@@ -14,6 +14,7 @@ export const Authenticated = () => SetMetadata(AUTHENTICATED_KEY, true);
 
 /**
  * A rota não lê o access token: um token vencido no header não atrapalha. Só para as rotas de
- * `/auth`, que existem justamente para obter ou renovar tokens.
+ * `/auth`, que existem justamente para obter ou renovar tokens, e para webhooks, que têm a
+ * própria autenticação.
  */
 export const IgnoreAccessToken = () => SetMetadata(IGNORE_ACCESS_TOKEN_KEY, true);
