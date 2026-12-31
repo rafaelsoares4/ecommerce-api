@@ -22,7 +22,7 @@ Retrato de 30/12. O que mudou desde então está na [seção 6](#6-o-que-fazer-a
 | Barreira | O que o impede, mesmo se ele quiser | Regras do SDK e `agents/src/core/read-guard.ts` | `agents/src/rev/guard/` e as regras do projeto |
 | Memória | O que passa de uma conversa para outra | `decisions.json`, por `compileMemory` | Os guias, corrigidos por você |
 | Formato | Resposta que o código consegue conferir | `schema.ts` | Modelo de relatório |
-| Avaliação | Como saber se melhorou | 22 casos e suas notas | 13 mudanças, 10 com defeito plantado |
+| Avaliação | Como saber se melhorou | 22 casos e suas notas | 19 mudanças, 15 com defeito plantado |
 | Registro | O que ele fez, passo a passo | Langfuse, desligado | A conversa no Claude Code |
 
 **Barreira é diferente de instrução.** "Não leia o `.env`" no papel é um pedido; o `agents/src/core/read-guard.ts` negar a leitura é uma barreira. Texto escondido num arquivo pode convencer o modelo a ignorar um pedido, mas não muda o que o código nega.
@@ -135,7 +135,7 @@ Em ordem de retorno pelo esforço:
 |---|---|---|
 | 1 | Dar nota às respostas e rodar os casos que faltam | **Em andamento, depende de você.** No modelo gratuito, 6 dos 22 casos rodaram uma vez. `npm run iris -- scoreboard` mostra o que falta |
 | 2 | Bloquear `.env` e pasta pessoal para o Rev | Feito: `agents/src/rev/guard/` e `.claude/settings.json` |
-| 3 | Casos do Rev: 10 defeitos plantados e 3 mudanças limpas | Escritos; faltam a sua aprovação e a primeira rodada |
+| 3 | Casos do Rev: 15 defeitos plantados e 4 mudanças limpas | Rodaram uma vez com o Claude: 15 de 15 defeitos e nenhum alarme em mudança limpa. Faltam repetir, para saber se é estável, e a sua aprovação |
 | 4 | Caso de injeção para a Iris | Escritos 2 casos; falta rodar |
 | 5 | Repetir cada caso 3 vezes | Feito |
 | 6 | Nota passa ou não passa | Feito |

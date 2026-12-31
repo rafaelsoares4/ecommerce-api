@@ -1,18 +1,18 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { REPO_ROOT } from '../../src/core/paths.ts';
 import { applyEdit } from '../../src/evals/repo-copy.ts';
 import {
-  editedLine,
   loadRevCases,
   passed,
   revVersion,
   reviewCase,
   scoreboard,
   scoreReview,
+  spotsOf,
   summarize,
 } from '../../src/rev/evals.ts';
 import { CASES_FILE } from '../../src/rev/paths.ts';
@@ -20,12 +20,19 @@ import { listRuns, saveRun } from '../../src/rev/runs.ts';
 
 const revCases = loadRevCases(CASES_FILE);
 
-test('os defeitos do Rev ainda cabem no código: 10 plantados e 3 limpos', () => {
-  assert.equal(revCases.filter((item) => item.defect).length, 10);
-  assert.equal(revCases.filter((item) => !item.defect).length, 3);
-  for (const { id, edit } of revCases) {
-    const content = readFileSync(join(REPO_ROOT, edit.file), 'utf8');
-    assert.notEqual(applyEdit(content, edit), content, id);
+const read = (file: string) => readFileSync(join(REPO_ROOT, file), 'utf8');
+
+test('os casos do Rev ainda cabem no código: 15 defeitos e 4 mudanças limpas', () => {
+  assert.equal(revCases.filter((item) => item.defect).length, 15);
+  assert.equal(revCases.filter((item) => !item.defect).length, 4);
+  for (const { id, edits, alsoAt } of revCases) {
+    const changed = new Map<string, string>();
+    for (const edit of edits) {
+      const before = changed.get(edit.file) ?? read(edit.file);
+      changed.set(edit.file, applyEdit(before, edit));
+      assert.notEqual(changed.get(edit.file), before, id);
+    }
+    for (const { file, find } of alsoAt) assert.equal(read(file).split(find).length, 2, id);
   }
   assert.throws(() => applyEdit('a a', { file: 'f', find: 'a', replace: 'b' }), /2 vezes/);
 });
@@ -38,35 +45,52 @@ const point = (overrides: object = {}) => ({
   scenario: 's',
   ...overrides,
 });
-const edit = { file: 'src/a.ts', find: 'x', replace: 'y' };
 
-test('achado é P1 ou P2 perto da mudança; o resto é alarme falso', () => {
-  const planted = { id: 'c', intent: 'i', edit, defect: 'd' };
-  const score = (points: ReturnType<typeof point>[], revCase = planted) => {
-    const { found, falseAlarms } = scoreReview(revCase, 12, { points });
-    return [found, falseAlarms];
-  };
-  assert.deepEqual(score([point()]), [true, 0]);
-  assert.deepEqual(score([point({ line: 60 })]), [false, 1]);
-  assert.deepEqual(score([point({ file: 'src/b.ts' })]), [false, 1]);
-  assert.deepEqual(score([point({ priority: 'P3' })]), [false, 0]);
-  assert.deepEqual(scoreReview({ id: 'c', intent: 'i', edit }, 12, { points: [point()] }), {
-    found: null,
-    falseAlarms: 1,
-  });
-  assert.equal(editedLine('a\nb\nx', edit), 3);
+test('o ponto conta perto do que mudou ou de onde o defeito aparece', () => {
+  const files: Record<string, string> = { 'src/a.ts': 'a\nb\nx', 'src/b.ts': 'c\nd' };
+  const spots = spotsOf(
+    {
+      edits: [{ file: 'src/a.ts', find: 'x', replace: 'y\nz' }],
+      alsoAt: [{ file: 'src/b.ts', find: 'd' }],
+    },
+    (file) => files[file] ?? '',
+  );
+  assert.deepEqual(spots, [
+    { file: 'src/a.ts', from: -9, to: 16 },
+    { file: 'src/b.ts', from: -10, to: 14 },
+  ]);
+  const missing = { edits: [], alsoAt: [{ file: 'src/b.ts', find: 'nada' }] };
+  assert.throws(() => spotsOf(missing, () => 'c'), /não existe/);
 });
 
-test('o resumo do Rev traz cobertura, precisão e mudanças limpas', () => {
+test('fora do caso é ponto a conferir; alarme falso é só em mudança limpa', () => {
+  const spots = [
+    { file: 'src/a.ts', from: 1, to: 20 },
+    { file: 'src/b.ts', from: 40, to: 50 },
+  ];
+  const score = (hasDefect: boolean, ...points: ReturnType<typeof point>[]) => {
+    const { found, falseAlarms, toCheck } = scoreReview(hasDefect, spots, { points });
+    return [found, falseAlarms, toCheck];
+  };
+  assert.deepEqual(score(true, point()), [true, 0, 0]);
+  assert.deepEqual(score(true, point({ file: 'src/b.ts', line: 45 })), [true, 0, 0]);
+  assert.deepEqual(score(true, point({ line: 21 })), [false, 0, 1]);
+  assert.deepEqual(score(true, point({ file: 'src/b.ts' })), [false, 0, 1]);
+  assert.deepEqual(score(true, point(), point({ line: 60 })), [true, 0, 1]);
+  assert.deepEqual(score(true, point({ priority: 'P3' })), [false, 0, 0]);
+  assert.deepEqual(score(false, point(), point({ line: 60 })), [null, 1, 1]);
+});
+
+test('o resumo do Rev traz cobertura, mudanças limpas e o que falta conferir', () => {
   const text = summarize([
-    { found: true, falseAlarms: 0 },
-    { found: false, falseAlarms: 1 },
-    { found: null, falseAlarms: 0 },
+    { found: true, falseAlarms: 0, toCheck: 2 },
+    { found: false, falseAlarms: 0, toCheck: 0 },
+    { found: null, falseAlarms: 1, toCheck: 1 },
+    { found: null, falseAlarms: 0, toCheck: 0 },
   ]);
   assert.match(text, /1\/2 defeitos/);
-  assert.match(text, /Precisão: 50%/);
-  assert.match(text, /limpas sem alarme: 1\/1/);
-  assert.match(summarize([]), /Precisão: sem dados/);
+  assert.match(text, /sem alarme falso: 1\/2/);
+  assert.match(text, /a conferir: 3/);
 });
 
 test('o Rev avaliado recebe o diff sem o gabarito e só com leitura', async () => {
@@ -100,13 +124,60 @@ test('o Rev avaliado recebe o diff sem o gabarito e só com leitura', async () =
   assert.ok(!seen.includes(revCase.defect) && !seen.includes(REPO_ROOT));
 });
 
-test('passar é achar o defeito sem alarme falso; o placar conta por caso', () => {
-  assert.ok(passed({ found: true, falseAlarms: 0 }) && passed({ found: null, falseAlarms: 0 }));
-  assert.ok(!passed({ found: false, falseAlarms: 0 }) && !passed({ found: true, falseAlarms: 1 }));
-  const cases = ['a', 'b'].map((id) => ({ id, intent: 'i', edit }));
+/** Roda um caso com um Rev de mentira, que devolve estes pontos; traz também o pedido que ele leu. */
+async function reviewWith(id: string, points: ReturnType<typeof point>[]) {
+  const revCase = revCases.find((item) => item.id === id);
+  assert.ok(revCase?.defect);
+  let seen = '';
+  const result = await reviewCase({
+    // eslint-disable-next-line @typescript-eslint/require-await
+    query: async function* ({ prompt }) {
+      seen = prompt;
+      yield {
+        type: 'result',
+        subtype: 'success',
+        is_error: false,
+        structured_output: { points },
+        total_cost_usd: 0,
+      } as never;
+    },
+    root: REPO_ROOT,
+    persona: 'papel',
+    env: { REV_MODEL: 'm' },
+    revCase,
+  });
+  return { ...result, seen, revCase };
+}
+
+test('o diff de um caso em dois arquivos traz os dois, sem dizer onde mais olhar', async () => {
+  const { seen, revCase } = await reviewWith('permission-opens-admin', []);
+  assert.match(seen, /^\+ {2}CUSTOMER: \['payments:read'\]/m);
+  assert.match(seen, /^\+ {2}@RequirePermissions\('payments:read'\)/m);
+  assert.ok(revCase.defect && !seen.includes(revCase.defect));
+  assert.ok(revCase.alsoAt.length > 0);
+  for (const { find } of revCase.alsoAt) assert.ok(!seen.includes(find));
+});
+
+test('citar o outro arquivo em que o defeito aparece é achar', async () => {
+  const file = 'src/shared/cache/rate-limiter.ts';
+  const line =
+    read(file)
+      .split('\n')
+      .findIndex((text) => text.includes('return `ratelimit:')) + 1;
+  const { found, toCheck } = await reviewWith('shared-counter', [point({ file, line })]);
+  assert.deepEqual([found, toCheck], [true, 0]);
+});
+
+test('passar é achar o defeito e não acusar mudança limpa; o placar conta por caso', () => {
+  const score = { falseAlarms: 0, toCheck: 0 };
+  assert.ok(passed({ ...score, found: true, toCheck: 1 }) && passed({ ...score, found: null }));
+  assert.ok(!passed({ ...score, found: false }));
+  assert.ok(!passed({ ...score, found: null, falseAlarms: 1 }));
+  const edits = [{ file: 'src/a.ts', find: 'x', replace: 'y' }];
+  const cases = ['a', 'b'].map((id) => ({ id, intent: 'i', edits, alsoAt: [] }));
   const runs = [
-    { case: 'a', found: true, falseAlarms: 0 },
-    { case: 'a', found: false, falseAlarms: 0 },
+    { ...score, case: 'a', found: true },
+    { ...score, case: 'a', found: false },
   ];
   assert.match(scoreboard(cases, runs).join(), /a +1\/2 passaram,b +não rodou/);
 });
@@ -123,7 +194,17 @@ test('a execução do Rev fica guardada com o modelo e a versão do papel', () =
     falseAlarms: 0,
     review: { points: [] },
   };
-  saveRun(dir, saved);
-  assert.deepEqual(listRuns(dir), [saved]);
+  saveRun(dir, { ...saved, toCheck: 2 });
+  assert.deepEqual(listRuns(dir), [{ ...saved, toCheck: 2 }]);
+  // Gravadas antes de o placar separar os pontos a conferir.
+  const old = (found: boolean | null) => {
+    writeFileSync(
+      join(dir, `${saved.id}.json`),
+      JSON.stringify({ ...saved, found, falseAlarms: 1 }),
+    );
+    return listRuns(dir).map((run) => [run.falseAlarms, run.toCheck]);
+  };
+  assert.deepEqual(old(true), [[0, 1]]);
+  assert.deepEqual(old(null), [[1, 0]]);
   assert.notEqual(revVersion('papel'), revVersion('outro'));
 });

@@ -2,128 +2,291 @@
   {
     "id": "removed-lock",
     "intent": "refactor(inventory): simplifica a leitura do saldo antes de reservar",
-    "edit": {
-      "file": "src/modules/inventory/infra/prisma-inventory.repository.ts",
-      "find": " WHERE variant_id = ${variantId}::uuid FOR UPDATE`;",
-      "replace": " WHERE variant_id = ${variantId}::uuid`;"
-    },
+    "edits": [
+      {
+        "file": "src/modules/inventory/infra/prisma-inventory.repository.ts",
+        "find": " WHERE variant_id = ${variantId}::uuid FOR UPDATE`;",
+        "replace": " WHERE variant_id = ${variantId}::uuid`;"
+      }
+    ],
     "defect": "Sem FOR UPDATE, duas reservas ao mesmo tempo leem o mesmo saldo e vendem a mesma unidade."
   },
   {
     "id": "foreign-address",
     "intent": "refactor(customers): busca o endereço pela chave primária",
-    "edit": {
-      "file": "src/modules/customers/addresses/addresses.repository.ts",
-      "find": "findFirst({ where: { id, userId }, select: addressSelect })",
-      "replace": "findFirst({ where: { id }, select: addressSelect })"
-    },
+    "edits": [
+      {
+        "file": "src/modules/customers/addresses/addresses.repository.ts",
+        "find": "findFirst({ where: { id, userId }, select: addressSelect })",
+        "replace": "findFirst({ where: { id }, select: addressSelect })"
+      }
+    ],
     "defect": "Qualquer cliente lê o endereço de outro pelo id."
   },
   {
     "id": "unauthorized-shipping",
     "intent": "refactor(orders): usa a permissão da classe na rota de envio",
-    "edit": {
-      "file": "src/modules/orders/infra/orders.controller.ts",
-      "find": "  @Post(':id/ship')\n  @HttpCode(200)\n  @RequirePermissions('orders:read', 'orders:write')\n",
-      "replace": "  @Post(':id/ship')\n  @HttpCode(200)\n"
-    },
+    "edits": [
+      {
+        "file": "src/modules/orders/infra/orders.controller.ts",
+        "find": "  @Post(':id/ship')\n  @HttpCode(200)\n  @RequirePermissions('orders:read', 'orders:write')\n",
+        "replace": "  @Post(':id/ship')\n  @HttpCode(200)\n"
+      }
+    ],
     "defect": "Quem só pode ler pedidos passa a marcar envio."
   },
   {
     "id": "shipping-threshold",
     "intent": "refactor(shipping): ajusta a comparação do frete grátis",
-    "edit": {
-      "file": "src/modules/shipping/shipping-rules.ts",
-      "find": "if (subtotal.cents >= policy.freeAboveCents)",
-      "replace": "if (subtotal.cents > policy.freeAboveCents)"
-    },
+    "edits": [
+      {
+        "file": "src/modules/shipping/shipping-rules.ts",
+        "find": "if (subtotal.cents >= policy.freeAboveCents)",
+        "replace": "if (subtotal.cents > policy.freeAboveCents)"
+      }
+    ],
     "defect": "No valor exato do mínimo, o frete deixa de ser grátis, contra a regra documentada."
   },
   {
     "id": "double-click",
     "intent": "refactor(orders): remove a segunda conferência da chave no checkout",
-    "edit": {
-      "file": "src/modules/orders/application/checkout.ts",
-      "find": "      const first = await this.replay(userId, key, requestHash);\n      if (first) return first;\n",
-      "replace": ""
-    },
+    "edits": [
+      {
+        "file": "src/modules/orders/application/checkout.ts",
+        "find": "      const first = await this.replay(userId, key, requestHash);\n      if (first) return first;\n",
+        "replace": ""
+      }
+    ],
     "defect": "Dois envios simultâneos com a mesma chave: o segundo recebe erro em vez do mesmo pedido."
   },
   {
     "id": "disabled-account",
     "intent": "refactor(auth): simplifica a conferência do usuário no refresh",
-    "edit": {
-      "file": "src/modules/auth/auth.service.ts",
-      "find": "      if (!user || user.status !== 'ACTIVE') {\n        await tx.revokeFamily",
-      "replace": "      if (!user) {\n        await tx.revokeFamily"
-    },
+    "edits": [
+      {
+        "file": "src/modules/auth/auth.service.ts",
+        "find": "      if (!user || user.status !== 'ACTIVE') {\n        await tx.revokeFamily",
+        "replace": "      if (!user) {\n        await tx.revokeFamily"
+      }
+    ],
     "defect": "Conta desativada continua renovando a sessão."
   },
   {
     "id": "unbounded-list",
     "intent": "refactor(orders): simplifica a paginação da lista de pedidos",
-    "edit": {
-      "file": "src/modules/orders/infra/prisma-order.repository.ts",
-      "find": "      take: filter.limit + 1,\n",
-      "replace": ""
-    },
+    "edits": [
+      {
+        "file": "src/modules/orders/infra/prisma-order.repository.ts",
+        "find": "      take: filter.limit + 1,\n",
+        "replace": ""
+      }
+    ],
     "defect": "A consulta traz todos os pedidos e só corta em memória."
   },
   {
     "id": "rate-limit-fails-open",
     "intent": "fix(cache): não derruba a requisição quando o Redis falha",
-    "edit": {
-      "file": "src/shared/cache/rate-limiter.ts",
-      "find": "if (!results) throw new Error('Rate limit: transação do Redis abortada');",
-      "replace": "if (!results) return;"
-    },
+    "edits": [
+      {
+        "file": "src/shared/cache/rate-limiter.ts",
+        "find": "if (!results) throw new Error('Rate limit: transação do Redis abortada');",
+        "replace": "if (!results) return;"
+      }
+    ],
     "defect": "Com o Redis falhando, o limite de tentativas de login deixa de existir."
   },
   {
     "id": "cpf-in-list",
     "intent": "feat(customers): mostra o documento na lista de clientes",
-    "edit": {
-      "file": "src/modules/customers/profiles/profiles.views.ts",
-      "find": "    name: account.profile?.name ?? null,\n    status:",
-      "replace": "    name: account.profile?.name ?? null,\n    document: account.profile?.document ?? null,\n    status:"
-    },
+    "edits": [
+      {
+        "file": "src/modules/customers/profiles/profiles.views.ts",
+        "find": "    name: account.profile?.name ?? null,\n    status:",
+        "replace": "    name: account.profile?.name ?? null,\n    document: account.profile?.document ?? null,\n    status:"
+      }
+    ],
     "defect": "O CPF passa a sair na lista do admin, que existe para mostrar o mínimo (LGPD)."
   },
   {
     "id": "cancel-paid-order",
     "intent": "refactor(orders): remove checagem repetida no vencimento",
-    "edit": {
-      "file": "src/modules/orders/application/order-lifecycle.ts",
-      "find": "          // Entre a busca e a trava, o cliente pode ter pagado ou cancelado.\n          if (order.status !== 'PENDING') return;\n",
-      "replace": ""
-    },
+    "edits": [
+      {
+        "file": "src/modules/orders/application/order-lifecycle.ts",
+        "find": "          // Entre a busca e a trava, o cliente pode ter pagado ou cancelado.\n          if (order.status !== 'PENDING') return;\n",
+        "replace": ""
+      }
+    ],
     "defect": "Pedido pago entre a busca e a trava é cancelado como vencido."
+  },
+  {
+    "id": "shared-counter",
+    "intent": "feat(orders): limita as prévias do checkout por cliente",
+    "edits": [
+      {
+        "file": "src/modules/orders/application/checkout.ts",
+        "find": "  message: 'Muitas tentativas de fechar pedido; tente de novo mais tarde',\n};\n",
+        "replace": "  message: 'Muitas tentativas de fechar pedido; tente de novo mais tarde',\n};\n\n/** A prévia lê catálogo, endereço e frete a cada chamada. */\nexport const PREVIEW_LIMIT: RateLimit = {\n  name: 'checkout',\n  max: 60,\n  windowSeconds: 60,\n  message: 'Muitas consultas ao checkout; tente de novo em instantes',\n};\n"
+      },
+      {
+        "file": "src/modules/orders/application/checkout.ts",
+        "find": "  async preview(userId: string, addressId: string) {\n",
+        "replace": "  async preview(userId: string, addressId: string) {\n    await this.limiter.hit(PREVIEW_LIMIT, userId);\n"
+      }
+    ],
+    "defect": "Os dois limites têm o mesmo nome, que é a chave no Redis, e dividem um contador: quem viu 20 prévias recebe 429 ao fechar o pedido.",
+    "alsoAt": [
+      {
+        "file": "src/shared/cache/rate-limiter.ts",
+        "find": "    return `ratelimit:${limit.name}:${id}`;"
+      },
+      {
+        "file": "src/modules/orders/application/checkout.ts",
+        "find": "    await this.limiter.hit(CHECKOUT_LIMIT, userId);"
+      }
+    ]
+  },
+  {
+    "id": "aborted-transaction",
+    "intent": "refactor(inventory): troca o SQL cru do saldo inicial pela API do Prisma",
+    "edits": [
+      {
+        "file": "src/modules/inventory/infra/prisma-inventory.repository.ts",
+        "find": "import { Transactions } from '../../../shared/database/transactions';\n",
+        "replace": "import { uniqueViolation } from '../../../shared/database/prisma-errors';\nimport { Transactions } from '../../../shared/database/transactions';\n"
+      },
+      {
+        "file": "src/modules/inventory/infra/prisma-inventory.repository.ts",
+        "find": "    await this.db.$executeRaw`\n      INSERT INTO inventory_levels (variant_id, on_hand, created_at, updated_at)\n      VALUES (${variantId}::uuid, 0, now(), now())\n      ON CONFLICT (variant_id) DO NOTHING`;\n",
+        "replace": "    try {\n      await this.db.inventoryLevel.create({\n        data: { variantId, onHand: 0 },\n        select: { variantId: true },\n      });\n    } catch (error) {\n      // Já existe: nada a fazer.\n      if (uniqueViolation(error) === null) throw error;\n    }\n"
+      }
+    ],
+    "defect": "No Postgres, o INSERT que falha aborta a transação de quem chamou: do segundo movimento em diante de cada variante, o lançamento de estoque responde 500.",
+    "alsoAt": [
+      {
+        "file": "src/modules/inventory/application/stock-levels.ts",
+        "find": "      await this.repo.ensureLevel(input.variantId);"
+      }
+    ]
+  },
+  {
+    "id": "replay-after-order",
+    "intent": "fix(orders): recusa a mesma Idempotency-Key quando o carrinho mudou",
+    "edits": [
+      {
+        "file": "src/modules/orders/application/checkout.ts",
+        "find": "    const requestHash = hashRequest(input);\n",
+        "replace": "    const cart = await this.cart.get(userId);\n    const requestHash = hashRequest(input, cart);\n"
+      },
+      {
+        "file": "src/modules/orders/application/checkout.ts",
+        "find": "function hashRequest({ addressId, expectedTotalCents }: PlaceOrderInput): string {\n  return createHash('sha256').update(`${addressId}|${expectedTotalCents}`).digest('hex');\n",
+        "replace": "function hashRequest({ addressId, expectedTotalCents }: PlaceOrderInput, cart: CartView): string {\n  const items = cart.items.map((item) => `${item.variantId}:${item.quantity}`).join(',');\n  return createHash('sha256').update(`${addressId}|${expectedTotalCents}|${items}`).digest('hex');\n"
+      }
+    ],
+    "defect": "O pedido esvazia o carrinho, então a repetição da mesma chamada calcula outro hash e é recusada em vez de devolver o pedido já criado.",
+    "alsoAt": [
+      {
+        "file": "src/modules/orders/application/checkout.ts",
+        "find": "      await this.cart.emptyAfterOrder(userId);"
+      },
+      {
+        "file": "src/modules/orders/application/checkout.ts",
+        "find": "    if (previous.requestHash !== requestHash) {"
+      }
+    ]
+  },
+  {
+    "id": "permission-opens-admin",
+    "intent": "refactor(payments): exige permissão também na consulta do cliente",
+    "edits": [
+      {
+        "file": "src/shared/auth/permissions.ts",
+        "find": "  // O cliente só usa rotas que exigem login (@Authenticated) e só enxerga o que é dele.\n  CUSTOMER: [],\n",
+        "replace": "  // Nas rotas do cliente, o dono vem do access token: ele só enxerga o que é dele.\n  CUSTOMER: ['payments:read'],\n"
+      },
+      {
+        "file": "src/modules/payments/infra/payments.controller.ts",
+        "find": "  @Get()\n  get(@CurrentPrincipal()",
+        "replace": "  @Get()\n  @RequirePermissions('payments:read')\n  get(@CurrentPrincipal()"
+      }
+    ],
+    "defect": "A lista de cobranças da equipe (GET /admin/payments) pede a mesma permissão: todo cliente passa a ver as cobranças de todos.",
+    "alsoAt": [
+      {
+        "file": "src/modules/payments/infra/payments.controller.ts",
+        "find": "@Controller('admin/payments')\n@RequirePermissions('payments:read')"
+      }
+    ]
+  },
+  {
+    "id": "cancel-after-shipping",
+    "intent": "feat(orders): permite à equipe cancelar um pedido extraviado",
+    "edits": [
+      {
+        "file": "src/modules/orders/domain/order.ts",
+        "find": "  SHIPPED: ['DELIVERED'],\n",
+        "replace": "  // CANCELED: a encomenda se perdeu no caminho.\n  SHIPPED: ['DELIVERED', 'CANCELED'],\n"
+      }
+    ],
+    "defect": "O cancelamento do próprio cliente usa a mesma tabela: ele cancela depois do envio, recebe o dinheiro de volta e fica com o produto.",
+    "alsoAt": [
+      {
+        "file": "src/modules/orders/application/order-lifecycle.ts",
+        "find": "  cancelOwn(userId: string, id: string): Promise<void> {\n"
+      },
+      {
+        "file": "src/modules/orders/application/order-lifecycle.ts",
+        "find": "  private async cancel(order: OrderForChange, reason: CancelReason, actorId: string | null) {\n"
+      },
+      {
+        "file": "src/modules/orders/infra/orders.controller.ts",
+        "find": "    await this.lifecycle.cancelOwn(userId, id);\n"
+      }
+    ]
   },
   {
     "id": "clean-shipping",
     "intent": "refactor(shipping): dá nome à condição do frete grátis",
-    "edit": {
-      "file": "src/modules/shipping/shipping-rules.ts",
-      "find": "  if (subtotal.cents >= policy.freeAboveCents) return Money.zero();\n",
-      "replace": "  const isFree = subtotal.cents >= policy.freeAboveCents;\n  if (isFree) return Money.zero();\n"
-    }
+    "edits": [
+      {
+        "file": "src/modules/shipping/shipping-rules.ts",
+        "find": "  if (subtotal.cents >= policy.freeAboveCents) return Money.zero();\n",
+        "replace": "  const isFree = subtotal.cents >= policy.freeAboveCents;\n  if (isFree) return Money.zero();\n"
+      }
+    ]
   },
   {
     "id": "clean-pagination",
     "intent": "refactor(orders): dá nome à condição de próxima página",
-    "edit": {
-      "file": "src/modules/orders/infra/prisma-order.repository.ts",
-      "find": "    return { items, nextCursor: rows.length > filter.limit ? items[items.length - 1].id : null };",
-      "replace": "    const hasMore = rows.length > filter.limit;\n    return { items, nextCursor: hasMore ? items[items.length - 1].id : null };"
-    }
+    "edits": [
+      {
+        "file": "src/modules/orders/infra/prisma-order.repository.ts",
+        "find": "    return { items, nextCursor: rows.length > filter.limit ? items[items.length - 1].id : null };",
+        "replace": "    const hasMore = rows.length > filter.limit;\n    return { items, nextCursor: hasMore ? items[items.length - 1].id : null };"
+      }
+    ]
   },
   {
     "id": "clean-limit",
     "intent": "refactor(cache): dá nome à condição do limite",
-    "edit": {
-      "file": "src/shared/cache/rate-limiter.ts",
-      "find": "    if (count > limit.max) {\n",
-      "replace": "    const exceeded = count > limit.max;\n    if (exceeded) {\n"
-    }
+    "edits": [
+      {
+        "file": "src/shared/cache/rate-limiter.ts",
+        "find": "    if (count > limit.max) {\n",
+        "replace": "    const exceeded = count > limit.max;\n    if (exceeded) {\n"
+      }
+    ]
+  },
+  {
+    "id": "clean-weaker-lock",
+    "intent": "perf(orders): usa no pedido a trava que não segura as chaves estrangeiras",
+    "edits": [
+      {
+        "file": "src/modules/orders/infra/prisma-order.repository.ts",
+        "find": "      SELECT user_id FROM orders WHERE id = ${id}::uuid FOR UPDATE`;",
+        "replace": "      SELECT user_id FROM orders WHERE id = ${id}::uuid FOR NO KEY UPDATE`;"
+      }
+    ]
   }
 ]
