@@ -1,5 +1,5 @@
 ---
-name: iris-regras-de-negocio
+name: iris-business-rules
 description: Método da Iris para propor e conferir regras de negócio de uma loja virtual brasileira. Use quando o pedido tocar preço, estoque, frete, pagamento, cancelamento, devolução, dados pessoais ou lei.
 ---
 

@@ -8,33 +8,33 @@ import { findIdea, loadRun } from './runs.ts';
 
 const HELP = `Iris, conselheira de produto. Só lê o repositório; quem decide é você.
 
-  npm run iris -- "pergunta"                                     conversa com a Iris
-  npm run iris -- ver <execução>                                 mostra uma resposta anterior
-  npm run iris -- decidir <execução>#<n> aceita|recusada|adiada "motivo"
-  npm run iris -- avaliar                                        lista os casos de avaliação
-  npm run iris -- avaliar <caso...> | todos | pendentes [--vezes 3]
-                                                                 roda cada caso 3 vezes (usa a sua cota)
-  npm run iris -- placar                                         resultado e o que espera a sua nota
-  npm run iris -- nota <caso> <execução> passa|nao-passa "motivo"
-  npm run iris -- langfuse                                       confere as chaves, sem gastar pergunta`;
+  npm run iris -- "pergunta"                       conversa com a Iris
+  npm run iris -- show <execução>                  mostra uma resposta anterior
+  npm run iris -- decide <execução>#<n> accepted|rejected|postponed "motivo"
+  npm run iris -- eval                             lista os casos de avaliação
+  npm run iris -- eval <caso...> | all | pending [--times 3]
+                                                   roda cada caso 3 vezes (usa a sua cota)
+  npm run iris -- scoreboard                       resultado e o que espera a sua nota
+  npm run iris -- grade <caso> <execução> pass|fail "motivo"
+  npm run iris -- langfuse                         confere as chaves, sem gastar pergunta`;
 
 type Command = (args: string[]) => void | Promise<void>;
 
 /** `Map`, e não objeto: em objeto, `constructor` e `toString` passariam por comando. */
 const COMMANDS = new Map<string, Command>([
-  ['ajuda', help],
+  ['help', help],
   ['--help', help],
-  ['ver', show],
-  ['decidir', decide],
-  ['avaliar', evaluate],
-  ['placar', board],
-  ['nota', grade],
+  ['show', show],
+  ['decide', decide],
+  ['eval', evaluate],
+  ['scoreboard', board],
+  ['grade', grade],
   ['langfuse', langfuse],
 ]);
 
 /** Sem argumento, a ajuda; o que não é comando é pergunta. */
 export async function runCommand(args: string[]): Promise<void> {
-  const [name = 'ajuda', ...rest] = args;
+  const [name = 'help', ...rest] = args;
   const command = COMMANDS.get(name);
   await (command ? command(rest) : question(args));
 }

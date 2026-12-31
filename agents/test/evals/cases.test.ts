@@ -2,12 +2,12 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { isQuotaError, parseEvaluate, planCases, runCases } from '../../src/evals/cases.ts';
 
-test('avaliar repete o padrão, ou quantas vezes forem pedidas', () => {
+test('eval repete o padrão, ou quantas vezes forem pedidas', () => {
   assert.deepEqual(parseEvaluate(['a', 'b'], 3), { names: ['a', 'b'], times: 3 });
-  assert.deepEqual(parseEvaluate(['a', '--vezes', '1', 'b'], 3), { names: ['a', 'b'], times: 1 });
+  assert.deepEqual(parseEvaluate(['a', '--times', '1', 'b'], 3), { names: ['a', 'b'], times: 1 });
   for (const bad of ['0', '11', 'x', '1.5'])
-    assert.throws(() => parseEvaluate(['--vezes', bad], 3));
-  assert.throws(() => parseEvaluate(['a', '--vezes'], 3));
+    assert.throws(() => parseEvaluate(['--times', bad], 3));
+  assert.throws(() => parseEvaluate(['a', '--times'], 3));
 });
 
 test('o fim da cota é reconhecido; outro erro, não', () => {
@@ -17,13 +17,13 @@ test('o fim da cota é reconhecido; outro erro, não', () => {
 
 const cases = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
 
-test('pendentes desconta o que já rodou; os outros rodam tudo', () => {
+test('pending desconta o que já rodou; os outros rodam tudo', () => {
   const plan = (names: string[]) =>
     planCases({ names, times: 2, cases, alreadyRun: ({ id }) => ({ a: 2, b: 1 })[id] ?? 0 }).map(
       ([item, times]) => `${item.id}${times}`,
     );
-  assert.deepEqual(plan(['pendentes']), ['b1', 'c2']);
-  assert.deepEqual(plan(['todos']), ['a2', 'b2', 'c2']);
+  assert.deepEqual(plan(['pending']), ['b1', 'c2']);
+  assert.deepEqual(plan(['all']), ['a2', 'b2', 'c2']);
   assert.deepEqual(plan(['c']), ['c2']);
   assert.throws(() => plan(['x']), /Caso não encontrado: x/);
 });

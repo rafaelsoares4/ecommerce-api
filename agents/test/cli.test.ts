@@ -29,20 +29,16 @@ function run(entry: string, args: string[]) {
 }
 
 const errors: [string, string[], RegExp][] = [
-  [
-    'comando digitado errado não vira pergunta',
-    ['avalia', 'todos'],
-    /Comando desconhecido: avalia/,
-  ],
-  ['palavra única não vira pergunta', ['todos'], /Comando desconhecido/],
+  ['comando digitado errado não vira pergunta', ['avalia', 'all'], /Comando desconhecido: avalia/],
+  ['palavra única não vira pergunta', ['all'], /Comando desconhecido/],
   ['nome herdado de objeto não é comando', ['constructor'], /Comando desconhecido/],
-  ['decidir exige um veredito conhecido', ['decidir', 'x#1', 'talvez', 'm'], /aceita, recusada/],
-  ['decidir exige motivo', ['decidir', 'x#1', 'aceita'], /motivo/],
-  ['ver recusa caminho', ['ver', '../../package'], /Execução inválida/],
-  ['ver diz que não achou', ['ver', '20000101-000000-abcd'], /Execução não encontrada/],
-  ['avaliar recusa caso desconhecido', ['avaliar', 'nada'], /Caso não encontrado/],
-  ['avaliar recusa repetição absurda', ['avaliar', 'todos', '--vezes', '99'], /de 1 a 10/],
-  ['nota recusa caso desconhecido', ['nota', 'nada', 'x', 'passa', 'm'], /Caso não encontrado/],
+  ['decide exige um veredito conhecido', ['decide', 'x#1', 'talvez', 'm'], /accepted, rejected/],
+  ['decide exige motivo', ['decide', 'x#1', 'accepted'], /motivo/],
+  ['show recusa caminho', ['show', '../../package'], /Execução inválida/],
+  ['show diz que não achou', ['show', '20000101-000000-abcd'], /Execução não encontrada/],
+  ['eval recusa caso desconhecido', ['eval', 'nada'], /Caso não encontrado/],
+  ['eval recusa repetição absurda', ['eval', 'all', '--times', '99'], /de 1 a 10/],
+  ['grade recusa caso desconhecido', ['grade', 'nada', 'x', 'pass', 'm'], /Caso não encontrado/],
 ];
 for (const [name, args, message] of errors) {
   test(name, () => {
@@ -53,23 +49,23 @@ for (const [name, args, message] of errors) {
 }
 
 test('o erro sai sem caracteres de controle', () => {
-  const result = cli('ver', '\u001b]52;c;x\u0007');
+  const result = cli('show', '\u001b]52;c;x\u0007');
   assert.equal(result.status, 1);
   assert.ok(!result.stderr.includes('\u001b') && !result.stderr.includes('\u0007'));
 });
 
-test('sem argumento mostra a ajuda; avaliar sem caso só lista', () => {
+test('sem argumento mostra a ajuda; eval sem caso só lista', () => {
   assert.match(cli().stdout, /npm run iris/);
-  assert.equal(cli('avaliar').stdout.trim().split('\n').length, 22);
+  assert.equal(cli('eval').stdout.trim().split('\n').length, 22);
 });
 
 test('os comandos do Rev: ajuda, lista, placar e recusas', () => {
-  assert.match(rev().stdout, /avaliar/);
-  assert.equal(rev('avaliar').stdout.trim().split('\n').length, 13);
-  assert.match(rev('placar').stdout, /Modelo: falso · versão do papel: [0-9a-f]{8}/);
+  assert.match(rev().stdout, /eval/);
+  assert.equal(rev('eval').stdout.trim().split('\n').length, 13);
+  assert.match(rev('scoreboard').stdout, /Modelo: falso · versão do papel: [0-9a-f]{8}/);
   for (const [args, message] of [
-    [['todos'], /Comando desconhecido/],
-    [['avaliar', 'nada'], /Caso não encontrado/],
+    [['all'], /Comando desconhecido/],
+    [['eval', 'nada'], /Caso não encontrado/],
   ] as const) {
     const result = rev(...args);
     assert.equal(result.status, 1);

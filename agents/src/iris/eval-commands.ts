@@ -58,7 +58,7 @@ async function attempt(item: EvalCase): Promise<boolean> {
       ...failures.map((failure) => `  - ${clean(failure)}`),
       `Critério para a sua nota: ${item.good}\n`,
       renderRun(run, { forEval: true }),
-      `Para dar a nota: npm run iris -- nota ${item.id} ${run.id} passa|nao-passa "motivo"`,
+      `Para dar a nota: npm run iris -- grade ${item.id} ${run.id} pass|fail "motivo"`,
     ].join('\n'),
   );
   return failures.length === 0;
@@ -84,7 +84,7 @@ export function grade([name = '', runId = '', value = '', ...words]: string[]): 
   if (loadRun(paths.RUNS_DIR, runId).request !== evalCase.request) {
     throw new Error(`A execução ${runId} não é do caso ${name}`);
   }
-  if (!isGrade(value)) throw new Error('A nota é passa ou nao-passa');
+  if (!isGrade(value)) throw new Error('A nota é pass ou fail');
   const note = words.join(' ').trim();
   if (!note) throw new Error('Diga o motivo da nota');
   recordGrade(paths.GRADES_FILE, {

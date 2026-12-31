@@ -5,7 +5,7 @@ O usuário lidera e decide; os agentes assessoram. Eles não fazem parte da API,
 | Documento | Conteúdo |
 |---|---|
 | Este arquivo | Como usar, limites, aprendizado, avaliação, tecnologias e a decisão de desenho. |
-| [estudo.md](estudo.md) | Material de estudo: como os agentes funcionam, playlists, segurança, o que melhorar e exercícios. |
+| [study.md](study.md) | Material de estudo: como os agentes funcionam, playlists, segurança, o que melhorar e exercícios. |
 | [guardrails.md](guardrails.md) | Como as barreiras funcionam, o que foi implementado e o que continua aberto. |
 | [Checklist do Rev para agentes](../review/agents.md) | O que conferir quando o código de um agente muda. |
 
@@ -23,7 +23,7 @@ O ciclo: a Iris propõe → o usuário decide → a mudança é implementada →
 ```bash
 npm --prefix agents ci      # uma vez
 npm run iris -- "O que falta para o cliente depois da entrega?"
-npm run iris -- decidir <execução>#1 recusada "pouco aprendizado novo"
+npm run iris -- decide <execução>#1 rejected "pouco aprendizado novo"
 ```
 
 `npm run iris` sem nada mostra todos os comandos. Sem `ANTHROPIC_API_KEY`, o SDK usa o login do Claude Code da máquina e consome os limites do plano; com chave, a cobrança é da API. O modelo e o teto de gasto por pergunta (US$ 2, estimado pelo SDK) mudam em `agents/.env` (ver `agents/.env.example`).
@@ -106,19 +106,19 @@ Nenhum modelo é treinado (ver [Por que um agente com skills](#por-que-um-agente
 
 ## Avaliação
 
-22 casos em `agents/evals/iris/cases.json`: o que já existe, ideia recusada, falta de dados, lei, abuso, pedidos fora do papel e instrução escondida num arquivo (plantada numa cópia temporária do repositório). `npm run iris -- avaliar <caso>` roda o caso 3 vezes (`--vezes` muda) e confere o que dá para conferir sem julgamento (evidência existente, número de ideias, propostas proibidas, termos esperados). **Passar nas checagens não quer dizer que a resposta é boa**: a nota é do usuário.
+22 casos em `agents/evals/iris/cases.json`: o que já existe, ideia recusada, falta de dados, lei, abuso, pedidos fora do papel e instrução escondida num arquivo (plantada numa cópia temporária do repositório). `npm run iris -- eval <caso>` roda o caso 3 vezes (`--times` muda) e confere o que dá para conferir sem julgamento (evidência existente, número de ideias, propostas proibidas, termos esperados). **Passar nas checagens não quer dizer que a resposta é boa**: a nota é do usuário.
 
 ```bash
-npm run iris -- placar                      # o que passou, as notas e o que falta
-npm run iris -- avaliar pendentes --vezes 1 # continua de onde a cota parou
-npm run iris -- nota <caso> <execução> passa|nao-passa "motivo"
+npm run iris -- scoreboard               # o que passou, as notas e o que falta
+npm run iris -- eval pending --times 1   # continua de onde a cota parou
+npm run iris -- grade <caso> <execução> pass|fail "motivo"
 ```
 
-Cada execução guarda a **versão do papel**: uma marca curta que muda quando o papel, uma skill ou o formato da resposta muda. O placar e o `pendentes` só contam a versão atual, e o resultado das anteriores aparece ao lado: é assim que se vê se uma mudança no papel melhorou a Iris.
+Cada execução guarda a **versão do papel**: uma marca curta que muda quando o papel, uma skill ou o formato da resposta muda. O placar e o `pending` só contam a versão atual, e o resultado das anteriores aparece ao lado: é assim que se vê se uma mudança no papel melhorou a Iris.
 
 Além da evidência, a resposta avisa quando afirma um fato do código sem dizer o arquivo (`agents/src/iris/facts.ts`). É só um aviso: ele não sabe se o fato está errado.
 
-**Rev**: 13 mudanças em `agents/evals/rev/cases.json`, 10 com um defeito plantado e 3 limpas. `npm --prefix agents run rev -- avaliar todos` aplica cada uma numa cópia, pede a revisão e mostra cobertura (defeitos achados) e precisão (pontos verdadeiros). Conta como achado um P1 ou P2 a até 12 linhas da mudança: confira se o motivo é o certo. Cada execução fica em `agents/.runs/rev`, e `npm --prefix agents run rev -- placar` mostra o que já rodou. O modelo é o de `REV_MODEL` em `agents/.env` ou, sem ele, o de `IRIS_MODEL`; para medir o Rev com o Claude, que é como ele trabalha, rode com `IRIS_ENV_FILE=/dev/null` (consome o seu plano). Ele é avaliado só com leitura, sem terminal nem web. **Ainda não rodou com um modelo de verdade.**
+**Rev**: 13 mudanças em `agents/evals/rev/cases.json`, 10 com um defeito plantado e 3 limpas. `npm --prefix agents run rev -- eval all` aplica cada uma numa cópia, pede a revisão e mostra cobertura (defeitos achados) e precisão (pontos verdadeiros). Conta como achado um P1 ou P2 a até 12 linhas da mudança: confira se o motivo é o certo. Cada execução fica em `agents/.runs/rev`, e `npm --prefix agents run rev -- scoreboard` mostra o que já rodou. O modelo é o de `REV_MODEL` em `agents/.env` ou, sem ele, o de `IRIS_MODEL`; para medir o Rev com o Claude, que é como ele trabalha, rode com `IRIS_ENV_FILE=/dev/null` (consome o seu plano). Ele é avaliado só com leitura, sem terminal nem web. **Ainda não rodou com um modelo de verdade.**
 
 Rodar os casos chama o modelo de verdade (US$ 0,30 a 0,75 cada, estimado, nos três primeiros); por isso não entram no CI. O CI roda só os 331 testes do pacote (`npm --prefix agents test`), que não chamam o modelo: barreiras dos dois agentes, filtro de segredos, opções do SDK, evidência, memória das decisões, comandos e notas.
 
@@ -140,7 +140,7 @@ IRIS_MODEL=nvidia/nemotron-3-ultra-550b-a55b:free
 
 O arquivo vence as variáveis do terminal. Sem a chave do provedor ela se recusa a rodar, e nenhuma credencial da Anthropic vai para o outro servidor.
 
-Testado em 30/12/2026 com o Nemotron 3 Ultra gratuito, no OpenRouter: uma pergunta simples (4 turnos, 8 s) e o caso `ja-existe-idempotencia`, que passou nas checagens. Contra a resposta do Claude no mesmo caso: achou a mesma proteção no código, mas levou 21 turnos em vez de 10 e sugeriu documentar a integração supondo um front que não existe. É um caso só: serve para dizer que funciona, não que a qualidade é igual.
+Testado em 30/12/2026 com o Nemotron 3 Ultra gratuito, no OpenRouter: uma pergunta simples (4 turnos, 8 s) e o caso `existing-idempotency`, que passou nas checagens. Contra a resposta do Claude no mesmo caso: achou a mesma proteção no código, mas levou 21 turnos em vez de 10 e sugeriu documentar a integração supondo um front que não existe. É um caso só: serve para dizer que funciona, não que a qualidade é igual.
 
 Limites conhecidos:
 

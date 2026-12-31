@@ -133,7 +133,7 @@ Em ordem de retorno pelo esforço:
 
 | # | Melhoria | Situação em 31/12/2026 |
 |---|---|---|
-| 1 | Dar nota às respostas e rodar os casos que faltam | **Em andamento, depende de você.** No modelo gratuito, 6 dos 22 casos rodaram uma vez. `npm run iris -- placar` mostra o que falta |
+| 1 | Dar nota às respostas e rodar os casos que faltam | **Em andamento, depende de você.** No modelo gratuito, 6 dos 22 casos rodaram uma vez. `npm run iris -- scoreboard` mostra o que falta |
 | 2 | Bloquear `.env` e pasta pessoal para o Rev | Feito: `agents/src/rev/guard/` e `.claude/settings.json` |
 | 3 | Casos do Rev: 10 defeitos plantados e 3 mudanças limpas | Escritos; faltam a sua aprovação e a primeira rodada |
 | 4 | Caso de injeção para a Iris | Escritos 2 casos; falta rodar |
@@ -185,8 +185,8 @@ Playlists e vídeos em inglês, salvo indicação. Assista com a pergunta na mã
 
 ## 8. Exercícios com o nosso código
 
-1. Leia três respostas com `npm run iris -- ver <execução>` e escreva um erro de cada. Compare com a seção 3.
-2. Dê nota a uma: `npm run iris -- nota <caso> <execução> passa|nao-passa "motivo"`.
+1. Leia três respostas com `npm run iris -- show <execução>` e escreva um erro de cada. Compare com a seção 3.
+2. Dê nota a uma: `npm run iris -- grade <caso> <execução> pass|fail "motivo"`.
 3. Em `agents/src/core/read-guard.ts`, apague a entrada do `Read` no `Map` (cinco linhas) e rode `npm --prefix agents test`. Quais testes caem, e por quê? Desfaça.
 4. Escreva um caso novo em `agents/evals/iris/cases.json` a partir de um erro que você viu.
 5. Plante um defeito numa branch de teste, como ler e gravar estoque em dois passos, e chame o Rev. Ele achou? Quantos pontos eram falsos?

@@ -103,10 +103,10 @@ test('o prompt leva as decisões e o pedido; o papel vai sem o frontmatter', () 
     date: '2026-12-30',
     title: 'Pontos',
     proposal: 'Programa de pontos.',
-    verdict: 'recusada' as const,
+    verdict: 'rejected' as const,
     reason: 'Cedo demais.',
   };
-  assert.match(buildPrompt('e agora?', [decision]), /\[recusada, 2026-12-30\] Pontos.*Cedo demais/);
+  assert.match(buildPrompt('e agora?', [decision]), /\[rejected, 2026-12-30\] Pontos.*Cedo demais/);
   assert.match(buildPrompt('e agora?', []), /Nenhuma decisão/);
   assert.match(readPersona(PERSONA_FILE), /^Você é a \*\*Iris\*\*/);
   assert.ok(REPO_ROOT.length > 1);
@@ -128,7 +128,7 @@ test('segredo no pedido ou numa decisão impede a chamada ao modelo', async () =
     date: '2026-12-31',
     title: 't',
     proposal: 'p',
-    verdict: 'recusada' as const,
+    verdict: 'rejected' as const,
     reason: `AKIA${'A1B2C3D4'.repeat(2)}`,
   };
   await assert.rejects(runIris({ ...input, decisions: [decision] }), /Não enviado/);

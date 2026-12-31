@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import type { z } from 'zod';
 
 /** A versão das execuções gravadas antes de ela existir. */
-export const NO_VERSION = 'sem-versao';
+export const NO_VERSION = 'unversioned';
 
 const RUN_ID = /^\d{8}-\d{6}-[0-9a-f]{4}$/;
 

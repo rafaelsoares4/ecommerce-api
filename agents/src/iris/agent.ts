@@ -13,7 +13,7 @@ import type { Run } from './runs.ts';
 import { reportJsonSchema, reportSchema } from './schema.ts';
 
 export const TOOLS = ['Read', 'Glob', 'Grep', 'Skill'];
-export const SKILLS = ['iris-descoberta', 'iris-regras-de-negocio', 'iris-priorizacao'];
+export const SKILLS = ['iris-discovery', 'iris-business-rules', 'iris-prioritization'];
 
 export const irisModel = (env: NodeJS.ProcessEnv) => modelFor(env, 'IRIS_MODEL');
 
@@ -37,13 +37,13 @@ export const irisOptions = (root: string, persona: string, env: NodeJS.ProcessEn
   });
 
 export function buildPrompt(request: string, decisions: Decision[]): string {
-  return `<decisoes_da_lideranca>
+  return `<leadership_decisions>
 ${compileMemory(decisions)}
-</decisoes_da_lideranca>
+</leadership_decisions>
 
-<pedido>
+<request>
 ${request}
-</pedido>`;
+</request>`;
 }
 
 export async function runIris(input: {

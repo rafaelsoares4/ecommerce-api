@@ -1,5 +1,5 @@
 ---
-name: iris-descoberta
+name: iris-discovery
 description: Método da Iris para achar problemas e oportunidades no ecommerce-api. Use quando o pedido for por ideias, lacunas, próximos passos ou "o que falta".
 ---
 

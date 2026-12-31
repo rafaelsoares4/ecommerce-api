@@ -10,14 +10,14 @@ export const evidenceSchema = z.object({
 
 export const ideaSchema = z.object({
   title: text(100),
-  kind: z.enum(['feature', 'adicao', 'regra']),
+  kind: z.enum(['feature', 'addition', 'rule']),
   problem: text(700).describe('Problema de quem compra ou de quem opera a loja, sem a solução'),
   evidence: z.array(evidenceSchema).min(1).max(6),
   assumptions: z.array(text(300)).max(5).describe('O que você supôs e não tem como provar aqui'),
   proposal: text(900),
   rules: z.array(text(300)).max(8).describe('Regras de negócio que a proposta cria ou muda'),
   smallestVersion: text(500).describe('A menor versão que já testa a ideia'),
-  effort: z.enum(['P', 'M', 'G']).describe('P: até 1 dia. M: até 1 semana. G: mais que isso'),
+  effort: z.enum(['S', 'M', 'L']).describe('S: até 1 dia. M: até 1 semana. L: mais que isso'),
   risks: z.object({
     value: text(300),
     usability: text(300),
@@ -25,7 +25,7 @@ export const ideaSchema = z.object({
     viability: text(300).describe('Negócio, lei, custo e operação'),
   }),
   metric: text(300).describe('Como saber se funcionou'),
-  confidence: z.enum(['baixa', 'media', 'alta']),
+  confidence: z.enum(['low', 'medium', 'high']),
 });
 
 export const reportSchema = z.object({

@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { localDay } from '../core/dates.ts';
 import type { Idea } from './schema.ts';
 
-export const VERDICTS = ['aceita', 'recusada', 'adiada'] as const;
+export const VERDICTS = ['accepted', 'rejected', 'postponed'] as const;
 
 export const decisionSchema = z.object({
   id: z.string(),

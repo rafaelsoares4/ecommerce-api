@@ -19,20 +19,20 @@ import { listRuns, saveRun, type RevRun } from './runs.ts';
 
 const HELP = `Casos de avaliação do Rev. A revisão de verdade é pelo agente rev, no Claude Code.
 
-  npm --prefix agents run rev -- avaliar                  lista os casos
-  npm --prefix agents run rev -- avaliar <caso...> | todos | pendentes [--vezes 1]
-                                                          roda os casos (usa a sua cota)
-  npm --prefix agents run rev -- placar                   o que já rodou nesta versão do papel`;
+  npm --prefix agents run rev -- eval            lista os casos
+  npm --prefix agents run rev -- eval <caso...> | all | pending [--times 1]
+                                                 roda os casos (usa a sua cota)
+  npm --prefix agents run rev -- scoreboard      o que já rodou nesta versão do papel`;
 
 type Command = (args: string[]) => void | Promise<void>;
 
 const COMMANDS = new Map<string, Command>([
-  ['ajuda', () => console.log(HELP)],
-  ['avaliar', evaluate],
-  ['placar', board],
+  ['help', () => console.log(HELP)],
+  ['eval', evaluate],
+  ['scoreboard', board],
 ]);
 
-export async function runCommand([name = 'ajuda', ...args]: string[]): Promise<void> {
+export async function runCommand([name = 'help', ...args]: string[]): Promise<void> {
   const command = COMMANDS.get(name);
   if (!command) throw new Error(`Comando desconhecido: ${name}\n\n${HELP}`);
   await command(args);

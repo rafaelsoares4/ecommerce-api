@@ -15,14 +15,14 @@ writeFileSync(join(base, 'fora.txt'), 'x');
 symlinkSync(join(base, 'fora.txt'), join(root, 'atalho.txt'));
 symlinkSync(join(root, '.env'), join(root, 'inocente.txt'));
 
-const skills = ['iris-descoberta'];
+const skills = ['iris-discovery'];
 const allowed: [string, unknown][] = [
   ['Read', { file_path: join(root, 'src/a.ts') }],
   ['Read', { file_path: 'src/a.ts' }],
   ['Glob', { pattern: 'src/**/*.ts' }],
   ['Grep', { pattern: 'process.env', path: root }],
   ['Read', { file_path: 'agents/src/iris/evals.ts' }],
-  ['Skill', { skill: 'iris-descoberta' }],
+  ['Skill', { skill: 'iris-discovery' }],
   ['StructuredOutput', {}],
 ];
 const denied: [string, unknown][] = [

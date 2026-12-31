@@ -63,7 +63,7 @@ export function checkRun(evalCase: EvalCase, run: Run): string[] {
 }
 
 /** Sem nota do meio: ela adia a decisão de se a resposta serve. */
-export const GRADES = ['passa', 'nao-passa'] as const;
+export const GRADES = ['pass', 'fail'] as const;
 
 const gradeSchema = z.object({
   case: z.string(),
@@ -116,7 +116,7 @@ export function scoreboard(
     const given = grades.filter(
       (grade) => grade.case === evalCase.id && own.some((run) => run.id === grade.run),
     );
-    const good = given.filter((grade) => grade.grade === 'passa').length;
+    const good = given.filter((grade) => grade.grade === 'pass').length;
     const waiting = own.filter((run) => !given.some((grade) => grade.run === run.id));
     return [
       evalCase.id.padEnd(28),

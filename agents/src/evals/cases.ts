@@ -20,14 +20,14 @@ export function parseEvaluate(
   args: string[],
   defaultTimes: number,
 ): { names: string[]; times: number } {
-  const at = args.indexOf('--vezes');
+  const at = args.indexOf('--times');
   if (at < 0) return { names: args, times: defaultTimes };
   const times = Number(args[at + 1]);
-  if (!Number.isInteger(times) || times < 1 || times > 10) throw new Error('--vezes vai de 1 a 10');
+  if (!Number.isInteger(times) || times < 1 || times > 10) throw new Error('--times vai de 1 a 10');
   return { names: args.toSpliced(at, 2), times };
 }
 
-/** Quantas vezes falta rodar cada caso. `pendentes` desconta o que já rodou nesta versão. */
+/** Quantas vezes falta rodar cada caso. `pending` desconta o que já rodou nesta versão. */
 export function planCases<T extends { id: string }>(input: {
   names: string[];
   times: number;
@@ -35,12 +35,12 @@ export function planCases<T extends { id: string }>(input: {
   alreadyRun: (item: T) => number;
 }): [T, number][] {
   const { names, times, cases } = input;
-  if (names[0] === 'pendentes') {
+  if (names[0] === 'pending') {
     return cases
       .map((item): [T, number] => [item, times - input.alreadyRun(item)])
       .filter(([, missing]) => missing > 0);
   }
-  const chosen = names[0] === 'todos' ? cases : names.map((name) => findCase(cases, name));
+  const chosen = names[0] === 'all' ? cases : names.map((name) => findCase(cases, name));
   return chosen.map((item) => [item, times]);
 }
 
@@ -72,7 +72,7 @@ export async function runCases<T extends { id: string }>(
     failed ||= passed < count;
     summary.push(`${clean(item.id).padEnd(28)} ${passed}/${done} passaram`);
     if (quota) {
-      summary.push('A cota do provedor acabou. Continue depois com: avaliar pendentes');
+      summary.push('A cota do provedor acabou. Continue depois com: eval pending');
       break;
     }
   }
