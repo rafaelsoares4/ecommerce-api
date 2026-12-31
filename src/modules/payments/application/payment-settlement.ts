@@ -2,10 +2,13 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { OrderLifecycle } from '../../orders/application/order-lifecycle';
 import { PaymentRefusedError } from '../../orders/orders.module';
 import {
+  beforeOrderDeadline,
   canTransition,
   CHECK_INTERVAL_MS,
-  LATE_CHECK_MS,
+  MAX_OPEN_FAILURES,
   matches,
+  nextExpiredCheck,
+  nextOpenCheck,
   outcome,
   retryDelayMs,
   type GatewayCharge,
@@ -97,7 +100,7 @@ export class PaymentSettlement {
         synced++;
       } catch (error) {
         failures.push(new Error(`Cobrança ${id} não atualizada`, { cause: error }));
-        await this.checkAgainIn(retryDelayMs(payment.attempts), payment, payment.attempts + 1);
+        await this.retryLater(payment);
         if (error instanceof PaymentGatewayError && error.outage) break;
       }
     }
@@ -117,8 +120,9 @@ export class PaymentSettlement {
     if (next === null) return this.checkAgainIn(CHECK_INTERVAL_MS, payment, 0);
     if (next === 'PAID') return this.confirm(payment.id);
     if (next === 'EXPIRED') return this.expire(payment);
-    this.logger.error(`Cobrança ${payment.id} em análise: o gateway diverge do que cobramos`);
-    await this.transition(payment.id, { status: next, nextCheckAt: null });
+    const applied = await this.transition(payment.id, { status: next, nextCheckAt: null });
+    // Se outra execução já resolveu a cobrança, a divergência é só desta leitura antiga.
+    if (applied) this.logger.error(divergence(payment, charge));
   }
 
   /** O gateway não respondeu à criação. Sem código, ninguém pagou: vencida, é só encerrar. */
@@ -129,16 +133,16 @@ export class PaymentSettlement {
   }
 
   /**
-   * Vencida, é consultada mais uma vez 1 h depois do vencimento e sai da fila; sem código, ninguém
+   * Vencida, segue consultada até o pedido vencer e uma última vez 1 h depois; sem código, ninguém
    * pode ter pago, e ela sai já. A decisão é pelo horário, não pelo status: outro aviso ou uma
    * queda no meio não cancelam a última consulta. Um aviso de pagamento que chegou durante a consulta fica: o que vale
    * é o horário lido antes dela, e `reschedule` não mexe num que mudou.
    */
   private async expire(payment: Payment): Promise<void> {
     await this.transition(payment.id, { status: 'EXPIRED' });
-    const lastCheck = new Date(payment.expiresAt.getTime() + LATE_CHECK_MS);
-    const done = !payment.gatewayChargeId || this.clock.now() >= lastCheck;
-    const nextCheckAt = done ? null : lastCheck;
+    const nextCheckAt = payment.gatewayChargeId
+      ? nextExpiredCheck(payment.expiresAt, this.clock.now())
+      : null;
     await this.payments.reschedule(payment, { nextCheckAt, attempts: 0 });
   }
 
@@ -152,13 +156,13 @@ export class PaymentSettlement {
     } catch (error) {
       if (!(error instanceof PaymentRefusedError)) throw error;
       // Outra transação: a primeira precisa ser desfeita, com a baixa parcial do estoque.
-      this.logger.warn(`Cobrança ${id} paga e recusada: ${error.message}`);
-      await this.transition(id, {
+      const applied = await this.transition(id, {
         status: 'REFUND_PENDING',
         paidAt,
         refundReason: 'PAYMENT_REFUSED',
         nextCheckAt: paidAt,
       });
+      if (applied) this.logger.warn(`Cobrança ${id} será devolvida: ${error.message}`);
     }
   }
 
@@ -194,23 +198,51 @@ export class PaymentSettlement {
     });
   }
 
-  /** Única porta de mudança de status: trava a cobrança e só grava se a transição ainda vale. */
+  /**
+   * Única porta de mudança de status: trava a cobrança e só grava se a transição ainda vale.
+   * Devolve se gravou.
+   */
   private transition(
     id: string,
     change: PaymentChange,
     alongside?: (payment: Payment) => Promise<void>,
-  ): Promise<void> {
+  ): Promise<boolean> {
     return this.uow.run(async () => {
       const payment = await this.payments.lock(id);
       // Outra execução já levou a cobrança adiante.
-      if (!payment || !canTransition(payment.status, change.status, change.refundReason)) return;
+      if (!payment || !canTransition(payment.status, change.status, change.refundReason))
+        return false;
       await this.payments.update(id, change);
       await alongside?.(payment);
+      return true;
     });
   }
 
+  private retryLater(payment: Payment): Promise<void> {
+    const failures = payment.attempts + 1;
+    const open =
+      payment.status !== 'REFUND_PENDING' &&
+      beforeOrderDeadline(payment.expiresAt, this.clock.now());
+    return this.checkAgainIn(
+      retryDelayMs(payment.attempts),
+      payment,
+      open ? Math.min(failures, MAX_OPEN_FAILURES) : failures,
+    );
+  }
+
   private checkAgainIn(delayMs: number, payment: Payment, attempts: number): Promise<void> {
-    const nextCheckAt = new Date(this.clock.now().getTime() + delayMs);
+    const now = this.clock.now();
+    const nextCheckAt =
+      payment.status === 'REFUND_PENDING'
+        ? new Date(now.getTime() + delayMs)
+        : nextOpenCheck(payment.expiresAt, now, delayMs);
     return this.payments.reschedule(payment, { nextCheckAt, attempts });
   }
+}
+
+/** O que a equipe precisa para resolver à mão. Textos do gateway entre aspas e escapados. */
+function divergence(payment: Payment, charge: GatewayCharge): string {
+  const { status, reference, currency, amountCents, paidAmountCents } = charge;
+  const answer = JSON.stringify({ status, reference, currency, amountCents, paidAmountCents });
+  return `Cobrança ${payment.id} em análise: cobramos ${payment.amountCents} centavos (BRL) e o gateway respondeu ${answer}`;
 }

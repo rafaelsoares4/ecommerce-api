@@ -2,7 +2,12 @@ import { Inject, Injectable } from '@nestjs/common';
 import { RateLimiter, type RateLimit } from '../../../shared/cache/rate-limiter';
 import { DomainError, NotFoundError } from '../../../shared/errors/application-errors';
 import { OrderQueries } from '../../orders/application/order-queries';
-import { CHECK_INTERVAL_MS, chargeDeadline, type PaymentStatus } from '../domain/payment';
+import {
+  CHECK_INTERVAL_MS,
+  chargeDeadline,
+  nextOpenCheck,
+  type PaymentStatus,
+} from '../domain/payment';
 import { ChargeRegistration } from './charge-registration';
 import {
   CLOCK,
@@ -46,7 +51,7 @@ export class OrderPayment {
       orderId,
       amountCents: order.totalCents,
       expiresAt,
-      nextCheckAt: new Date(now.getTime() + CHECK_INTERVAL_MS),
+      nextCheckAt: nextOpenCheck(expiresAt, now, CHECK_INTERVAL_MS),
     });
     const payment = await this.mustFind(orderId);
     if (payment.status !== 'PENDING') {

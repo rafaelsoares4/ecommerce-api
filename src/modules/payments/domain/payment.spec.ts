@@ -1,6 +1,8 @@
 import {
   canTransition,
   chargeDeadline,
+  nextExpiredCheck,
+  nextOpenCheck,
   outcome,
   PAYMENT_STATUSES,
   retryDelayMs,
@@ -67,6 +69,31 @@ describe('cobrança', () => {
     ['devolvida sem termos pedido', { status: 'refunded' }],
   ])('manda para análise: %s', (_, change) => {
     expect(outcome(expected, charge(change))).toBe('UNDER_REVIEW');
+  });
+
+  it('a próxima consulta nunca pula o vencimento do Pix nem o do pedido', () => {
+    const expiry = new Date('2026-12-31T12:29:00Z');
+    const seconds = (fromExpiry: number, delay: number) => {
+      const now = new Date(expiry.getTime() + fromExpiry * 1000);
+      return (nextOpenCheck(expiry, now, delay * 1000).getTime() - now.getTime()) / 1000;
+    };
+    expect(seconds(-600, 120)).toBe(120); // longe do prazo
+    expect(seconds(-600, 30)).toBe(30); // primeira falha
+    expect(seconds(-600, 3600)).toBe(120); // muitas falhas
+    expect(seconds(-20, 120)).toBe(20); // para no vencimento do Pix
+    expect(seconds(0, 120)).toBe(10); // o minuto até o vencimento do pedido
+    expect(seconds(59, 3600)).toBe(10);
+    expect(seconds(60, 3600)).toBe(3600); // depois dele, espera normal
+  });
+
+  it('vencida, é consultada até o pedido vencer, uma vez 1 h depois, e só', () => {
+    const expiry = new Date('2026-12-31T12:29:00Z');
+    const after = (ms: number) => new Date(expiry.getTime() + ms);
+    expect(nextExpiredCheck(expiry, expiry)).toEqual(after(10_000));
+    expect(nextExpiredCheck(expiry, after(59_999))).toEqual(after(69_999));
+    expect(nextExpiredCheck(expiry, after(60_000))).toEqual(after(3_600_000));
+    expect(nextExpiredCheck(expiry, after(3_599_999))).toEqual(after(3_600_000));
+    expect(nextExpiredCheck(expiry, after(3_600_000))).toBeNull();
   });
 
   it('espera cada vez mais entre as falhas, até 1 hora', () => {

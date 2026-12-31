@@ -62,6 +62,13 @@ describe('validateEnv', () => {
     }
   });
 
+  it('em produção, só aceita gateway com https', () => {
+    const production = (url: string) => () =>
+      validateEnv({ ...valid, NODE_ENV: 'production', PAYMENT_GATEWAY_URL: url });
+    expect(production('https://gateway.exemplo')).not.toThrow();
+    expect(production('http://gateway.exemplo')).toThrow(/em produção, use https/);
+  });
+
   it('falha com NODE_ENV desconhecido', () => {
     expect(() => validateEnv({ ...valid, NODE_ENV: 'staging' })).toThrow(/NODE_ENV/);
   });

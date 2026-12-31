@@ -11,7 +11,7 @@ const secretSchema = z
     error: 'troque o valor de exemplo (gere com: openssl rand -hex 32)',
   });
 
-export const envSchema = z.object({
+const variables = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(3333),
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
@@ -40,6 +40,12 @@ export const envSchema = z.object({
       error: 'troque o valor de exemplo do .env.example (gere com: openssl rand -hex 32)',
     }),
 });
+
+/** Sem TLS, a chave do gateway iria em claro, e alguém no caminho poderia responder "pago". */
+export const envSchema = variables.refine(
+  (env) => env.NODE_ENV !== 'production' || env.PAYMENT_GATEWAY_URL.startsWith('https:'),
+  { path: ['PAYMENT_GATEWAY_URL'], error: 'em produção, use https' },
+);
 
 export type Env = z.infer<typeof envSchema>;
 

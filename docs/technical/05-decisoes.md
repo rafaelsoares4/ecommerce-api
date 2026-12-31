@@ -115,7 +115,7 @@ Cada entrada: data, decisão, contexto, alternativas consideradas e consequênci
 ### D26. O webhook avisa, o gateway decide (31/12)
 - **Decisão**: o aviso assinado só adianta a consulta da cobrança no gateway; confirmar ou devolver depende do que essa consulta responde.
 - **Alternativas**: confiar no conteúdo do aviso (menos uma chamada, mas a ordem e a repetição passam a importar); uma fila de eventos à parte da conciliação (dois caminhos para o mesmo efeito).
-- **Consequências**: aviso repetido, atrasado ou perdido dá no mesmo resultado; a confirmação leva até 5 s.
+- **Consequências**: aviso repetido, atrasado ou perdido dá no mesmo resultado, porque a consulta periódica acompanha o prazo do pedido; a confirmação leva até 5 s com o aviso e até 2 min sem ele.
 
 ### D27. Gateway simulado como outro programa (31/12, decisão do usuário)
 - **Decisão**: `src/gateway-simulator` roda à parte, e a API fala com ele por HTTP. Ele atrasa, falha, repete e perde avisos sob comando.

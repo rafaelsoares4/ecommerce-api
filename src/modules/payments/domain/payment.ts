@@ -11,8 +11,17 @@ export const PIX_MARGIN_MS = 60 * 1000;
 /** Intervalo entre as consultas de uma cobrança em aberto, para o caso de o webhook se perder. */
 export const CHECK_INTERVAL_MS = 2 * 60 * 1000;
 
+/** Intervalo entre o vencimento do Pix e o do pedido, a última chance de confirmar a tempo. */
+const LAST_MINUTE_INTERVAL_MS = 10 * 1000;
+
 /** Quanto depois do vencimento é a última consulta, para o pagamento atrasado e sem aviso. */
-export const LATE_CHECK_MS = 60 * 60 * 1000;
+const LATE_CHECK_MS = 60 * 60 * 1000;
+
+/**
+ * Falhas contadas enquanto o pedido está aberto. As consultas curtas do fim do prazo somariam
+ * várias em um minuto, e a espera seguinte, que dobra a cada uma, atrasaria o reembolso.
+ */
+export const MAX_OPEN_FAILURES = 2;
 
 const FIRST_RETRY_MS = 30 * 1000;
 const MAX_RETRY_MS = 60 * 60 * 1000;
@@ -117,4 +126,35 @@ export function outcome(
 /** Espera antes da próxima tentativa: dobra a cada falha seguida, de 30 s até 1 h. */
 export function retryDelayMs(failures: number): number {
   return Math.min(FIRST_RETRY_MS * 2 ** Math.min(failures, 10), MAX_RETRY_MS);
+}
+
+/** O pedido ainda pode ser confirmado: ele vence `PIX_MARGIN_MS` depois do Pix. */
+export function beforeOrderDeadline(expiresAt: Date, now: Date): boolean {
+  return now.getTime() < expiresAt.getTime() + PIX_MARGIN_MS;
+}
+
+/**
+ * Horário da próxima consulta de uma cobrança em aberto. O prazo manda no intervalo, inclusive
+ * depois de falhas: sempre há uma consulta no vencimento do Pix e outras curtas até o do pedido.
+ * Sem isso, quem pagou a tempo e teve o aviso perdido só seria visto com o pedido já vencido.
+ */
+export function nextOpenCheck(expiresAt: Date, now: Date, delayMs: number): Date {
+  const [time, expiry] = [now.getTime(), expiresAt.getTime()];
+  if (time < expiry) {
+    return new Date(Math.min(time + Math.min(delayMs, CHECK_INTERVAL_MS), expiry));
+  }
+  const lastMinute = beforeOrderDeadline(expiresAt, now);
+  return new Date(time + (lastMinute ? Math.min(delayMs, LAST_MINUTE_INTERVAL_MS) : delayMs));
+}
+
+/**
+ * Próxima consulta de uma cobrança que o gateway deu por vencida: o banco pode confirmar com
+ * atraso. Consultas curtas até o pedido vencer, uma última 1 h depois do vencimento, e fim (null).
+ */
+export function nextExpiredCheck(expiresAt: Date, now: Date): Date | null {
+  if (beforeOrderDeadline(expiresAt, now)) {
+    return nextOpenCheck(expiresAt, now, LAST_MINUTE_INTERVAL_MS);
+  }
+  const lastCheck = new Date(expiresAt.getTime() + LATE_CHECK_MS);
+  return now < lastCheck ? lastCheck : null;
 }

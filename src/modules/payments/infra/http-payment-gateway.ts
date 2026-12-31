@@ -63,7 +63,9 @@ export class HttpPaymentGateway implements PaymentGateway {
         redirect: 'error',
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
-      body = await response.json();
+      // Erro pode vir sem JSON (página de um proxy): vale o status. O corpo é descartado.
+      if (response.ok) body = await response.json();
+      else await response.body?.cancel();
     } catch (error) {
       this.logger.warn(`${method} ${path}: ${error instanceof Error ? error.name : 'erro'}`);
       throw new PaymentGatewayError(true);

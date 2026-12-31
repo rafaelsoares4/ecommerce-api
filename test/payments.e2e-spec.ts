@@ -158,6 +158,19 @@ describe('Pagamentos (e2e, gateway simulado por HTTP)', () => {
       expect((await orderOf(customer, id)).status).toBe('PAID');
     });
 
+    it('Pix criado no fim do prazo: a primeira consulta já é no vencimento', async () => {
+      const variant = await shop.newVariant();
+      const customer = await shop.newCustomer();
+      const { id } = await shop.order(customer, variant.id, 1);
+      await prisma.order.update({
+        where: { id },
+        data: { expiresAt: new Date(Date.now() + 120_000) },
+      });
+      await start(customer, id);
+      const { nextCheckAt, expiresAt } = await row(id);
+      expect(nextCheckAt).toEqual(expiresAt);
+    });
+
     it('sem pagamento, continua esperando; vencida, encerra', async () => {
       const { customer, id } = await checkout();
       await makeDue(id);
@@ -166,7 +179,7 @@ describe('Pagamentos (e2e, gateway simulado por HTTP)', () => {
       expect(waiting.status).toBe('PENDING');
       expect(waiting.nextCheckAt!.getTime()).toBeGreaterThan(Date.now() + 60_000);
 
-      await expire(id);
+      await expire(id, 61_000);
       await makeDue(id);
       await settlement.run();
       const expired = await row(id);

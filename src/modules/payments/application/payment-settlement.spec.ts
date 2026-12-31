@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import type { OrderLifecycle } from '../../orders/application/order-lifecycle';
 import { PaymentRefusedError } from '../../orders/orders.module';
 import type { GatewayCharge } from '../domain/payment';
@@ -121,5 +122,96 @@ describe('PaymentSettlement', () => {
     await settlement.run();
     expect(table.get('a')).toMatchObject({ status: 'REFUNDED', nextCheckAt: null });
     expect(refund).toHaveBeenCalledTimes(1);
+  });
+
+  it('paga no fim do prazo e com o aviso perdido: é vista no vencimento, antes do pedido vencer', async () => {
+    let status: GatewayCharge['status'] = 'pending';
+    const confirmPayment = jest.fn(() => Promise.resolve());
+    const { settlement, table, time } = setup(
+      [payment('a')],
+      { getCharge: () => Promise.resolve(charge('a', status)) },
+      { confirmPayment },
+    );
+    await settlement.run();
+    const { nextCheckAt, expiresAt } = table.get('a')!;
+    expect(nextCheckAt).toEqual(expiresAt);
+
+    status = 'paid';
+    time.now = nextCheckAt!.getTime();
+    await settlement.run();
+    expect(table.get('a')!.status).toBe('PAID');
+    expect(confirmPayment).toHaveBeenCalledWith('pedido-a');
+  });
+
+  it('depois de várias falhas, a espera também para no vencimento', async () => {
+    const { settlement, table } = setup([payment('a', { attempts: 6 })], {
+      getCharge: () => Promise.reject(new PaymentGatewayError(true)),
+    });
+    await expect(settlement.run()).rejects.toThrow('1 cobranças');
+    const { nextCheckAt, expiresAt } = table.get('a')!;
+    expect(nextCheckAt).toEqual(expiresAt);
+  });
+
+  it('o gateway deu por vencida e o banco confirmou logo depois: ainda confirma a tempo', async () => {
+    let status: GatewayCharge['status'] = 'expired';
+    const confirmPayment = jest.fn(() => Promise.resolve());
+    const { settlement, table, time } = setup(
+      [payment('a', { expiresAt: START })],
+      { getCharge: () => Promise.resolve(charge('a', status)) },
+      { confirmPayment },
+    );
+    await settlement.run();
+    expect(table.get('a')!.status).toBe('EXPIRED');
+    time.now = table.get('a')!.nextCheckAt!.getTime();
+    expect(time.now).toBe(START.getTime() + 10_000);
+
+    status = 'paid';
+    await settlement.run();
+    expect(table.get('a')!.status).toBe('PAID');
+    expect(confirmPayment).toHaveBeenCalledTimes(1);
+  });
+
+  it('as falhas do último minuto não esticam a espera depois dele', async () => {
+    const { settlement, table, time } = setup([payment('a', { expiresAt: START })], {
+      getCharge: () => Promise.reject(new PaymentGatewayError(true)),
+    });
+    while (time.now <= START.getTime() + 60_000) {
+      await settlement.run().catch(() => undefined);
+      const wait = table.get('a')!.nextCheckAt!.getTime() - time.now;
+      expect(wait).toBeLessThanOrEqual(120_000);
+      time.now += wait;
+    }
+    // Passado o prazo do pedido, a contagem volta a crescer.
+    expect(table.get('a')!.attempts).toBe(3);
+  });
+
+  describe('log de cobrança em análise', () => {
+    const errors = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    beforeEach(() => errors.mockClear());
+    afterAll(() => errors.mockRestore());
+
+    it('diz o que cobramos e o que o gateway respondeu', async () => {
+      const { settlement, table } = setup([payment('a')], {
+        getCharge: () => Promise.resolve({ ...charge('a', 'paid'), paidAmountCents: 1 }),
+      });
+      await settlement.run();
+      expect(table.get('a')!.status).toBe('UNDER_REVIEW');
+      expect(errors).toHaveBeenCalledTimes(1);
+      expect(errors).toHaveBeenCalledWith(
+        expect.stringMatching(/cobramos 3990 centavos.*"paidAmountCents":1/),
+      );
+    });
+
+    it('não alarma se outra rodada já devolveu a cobrança durante a consulta', async () => {
+      const context = setup([payment('a')], {
+        getCharge: async () => {
+          await context.change('a', { status: 'REFUNDED' });
+          return charge('a', 'refunded');
+        },
+      });
+      await context.settlement.run();
+      expect(context.table.get('a')!.status).toBe('REFUNDED');
+      expect(errors).not.toHaveBeenCalled();
+    });
   });
 });
