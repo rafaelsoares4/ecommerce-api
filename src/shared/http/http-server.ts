@@ -18,15 +18,18 @@ const SECURITY_HEADERS: Readonly<Record<string, string>> = {
 /**
  * O adaptador HTTP da aplicação. O `main.ts` e o e2e usam este mesmo, para as opções de
  * segurança serem testadas.
+ *
+ * `trustedProxies` vem de `TRUSTED_PROXIES`. O `X-Forwarded-For` só vale quando a conexão chega
+ * de um deles; de qualquer outro endereço é ignorado, e o IP dos limites é o do socket.
  */
-export function createHttpAdapter(): FastifyAdapter {
+export function createHttpAdapter(trustedProxies: readonly string[]): FastifyAdapter {
   return new FastifyAdapter({
     // O padrão do Fastify é 0 (sem limite); sem proxy reverso na frente, um cliente lento
     // seguraria a conexão indefinidamente.
     requestTimeout: 30_000,
     bodyLimit: BODY_LIMIT_BYTES,
-    // trustProxy fica desligado (padrão): a API recebe a conexão direto e o IP do rate limit
-    // é o do socket. Atrás de um proxy, apontar só para ele, nunca `true` (ver docs/review/infra.md).
+    // Nunca `true`, que confiaria em qualquer um (ver docs/review/infra.md).
+    trustProxy: trustedProxies.length > 0 && [...trustedProxies],
   });
 }
 

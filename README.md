@@ -42,6 +42,14 @@ curl localhost:3334/simulator/pay -H 'content-type: application/json' -d '{"pixC
 
 `PUT /simulator/faults` simula problemas: `failNext`, `loseNextResponses`, `delayMs` e `webhookCopies` (0 perde os avisos). As cobranças ficam em memória e somem quando ele para.
 
+### Atrás de um proxy ou do front
+
+`TRUSTED_PROXIES` (opcional) lista os IPv4 ou faixas que podem informar o IP do cliente no `X-Forwarded-For`. Vazio, vale o IP da conexão. Liste cada salto entre o cliente e a API (o proxy e o servidor do front); se faltar um, todos os clientes dividem os limites de login e cadastro. Cada salto precisa acrescentar no fim do header o IP de quem conectou, nunca só repassar o que recebeu, ou o cliente escolhe o próprio IP:
+
+```bash
+TRUSTED_PROXIES=10.0.0.5,10.0.1.0/24
+```
+
 ## Rotas
 
 | Rota | Acesso | O que faz |

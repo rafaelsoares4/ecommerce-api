@@ -11,9 +11,32 @@ const secretSchema = z
     error: 'troque o valor de exemplo (gere com: openssl rand -hex 32)',
   });
 
+/**
+ * IPs ou faixas (CIDR) dos proxies que podem informar o IP do cliente, separados por vírgula.
+ * Só IPv4, porque a API escuta em 0.0.0.0. Faixa maior que /8 é recusada: confiar em quase toda
+ * a internet deixaria qualquer um inventar o próprio IP e escapar dos limites.
+ */
+const trustedProxiesSchema = z
+  .string()
+  .default('')
+  .transform((list) => (list.trim() ? list.split(',').map((address) => address.trim()) : []))
+  .pipe(
+    z.array(
+      z
+        .union([z.ipv4(), z.cidrv4()], {
+          error: 'use IPv4 ou faixa IPv4 (ex.: 10.0.0.5, 10.0.1.0/24)',
+        })
+        .refine((address) => Number(address.split('/')[1] ?? 32) >= 8, {
+          error: 'faixa ampla demais: use de /8 a /32',
+        }),
+    ),
+  );
+
 const variables = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(3333),
+  /** Vazio (padrão): a API recebe a conexão direto, e o IP do cliente é o do socket. */
+  TRUSTED_PROXIES: trustedProxiesSchema,
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   REDIS_URL: z.url({ protocol: /^rediss?$/ }),
   /** Frete de UF sem valor na tabela `shipping_rates`. */

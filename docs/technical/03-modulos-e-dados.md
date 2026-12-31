@@ -13,7 +13,7 @@ A lista completa de rotas está no [README](../../README.md#rotas). Aqui, o que 
 | Rota | Comportamento |
 |---|---|
 | `POST /auth/register` | Cria `users` (papel `CUSTOMER`) e `customer_profiles` numa escrita aninhada; devolve os tokens (201). 10 cadastros por IP por hora. |
-| `POST /auth/login` | Email + senha → access token e refresh token. Mesma resposta (401) para email inexistente, senha errada e conta desativada; o hash roda mesmo sem usuário (tempo parecido). 20 tentativas por IP e 5 por email em 15 min. |
+| `POST /auth/login` | Email + senha → access token e refresh token. Mesma resposta (401) para email inexistente, senha errada e conta desativada; o hash roda mesmo sem usuário (tempo parecido). 10 tentativas por IP e 5 por email em 15 min. |
 | `POST /auth/refresh` | Troca o refresh token por um par novo (rotação). |
 | `POST /auth/logout` | Revoga a família do refresh token (204). |
 

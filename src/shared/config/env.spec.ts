@@ -20,6 +20,7 @@ describe('validateEnv', () => {
       SHIPPING_DEFAULT_CENTS: 1990,
       SHIPPING_FREE_ABOVE_CENTS: 29900,
       JOBS_ENABLED: true,
+      TRUSTED_PROXIES: [],
       PAYMENT_WEBHOOK_SECRETS: ['w'.repeat(32)],
     });
   });
@@ -67,6 +68,16 @@ describe('validateEnv', () => {
       validateEnv({ ...valid, NODE_ENV: 'production', PAYMENT_GATEWAY_URL: url });
     expect(production('https://gateway.exemplo')).not.toThrow();
     expect(production('http://gateway.exemplo')).toThrow(/em produção, use https/);
+  });
+
+  it('aceita IPs e faixas de proxy, e recusa valor inválido ou faixa ampla demais', () => {
+    const withProxies = (list: string) =>
+      validateEnv({ ...valid, TRUSTED_PROXIES: list }).TRUSTED_PROXIES;
+    expect(withProxies(' ')).toEqual([]);
+    expect(withProxies('10.0.0.5, 10.0.0.0/8')).toEqual(['10.0.0.5', '10.0.0.0/8']);
+    for (const bad of ['true', 'loopback', '1', '10.0.0.5,', '::1', '0.0.0.0/0', '0.0.0.0/7']) {
+      expect(() => withProxies(bad)).toThrow(/TRUSTED_PROXIES/);
+    }
   });
 
   it('falha com NODE_ENV desconhecido', () => {

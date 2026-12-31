@@ -139,7 +139,7 @@ Os services lançam erros de aplicação, sem depender do Nest. O `ApplicationEr
 
 ## Configuração
 
-`src/shared/config/env.ts` valida o ambiente com Zod na subida: `NODE_ENV`, `PORT`, `DATABASE_URL` (postgres), `REDIS_URL` (redis ou rediss), `JWT_SECRET` (≥ 32 caracteres e diferente do valor de exemplo do `.env.example`), `PAYMENT_GATEWAY_URL`, `PAYMENT_GATEWAY_API_KEY` e `PAYMENT_WEBHOOK_SECRETS` (mesma regra do segredo do JWT). O resto do código lê por `ConfigService<Env, true>`, tipado.
+`src/shared/config/env.ts` valida o ambiente com Zod na subida: `NODE_ENV`, `PORT`, `DATABASE_URL` (postgres), `REDIS_URL` (redis ou rediss), `JWT_SECRET` (≥ 32 caracteres e diferente do valor de exemplo do `.env.example`), `PAYMENT_GATEWAY_URL`, `PAYMENT_GATEWAY_API_KEY` e `PAYMENT_WEBHOOK_SECRETS` (mesma regra do segredo do JWT), e `TRUSTED_PROXIES` (opcional; IPv4 ou faixas até /8, separados por vírgula). O resto do código lê por `ConfigService<Env, true>`, tipado.
 
 ## Banco
 
@@ -154,13 +154,13 @@ Os services lançam erros de aplicação, sem depender do Nest. O `ApplicationEr
 - Cliente único global (`REDIS`), com `commandTimeout` 1 s e `disconnectTimeout` 500 ms; no shutdown usa `quit()` se conectado e `disconnect()` se não.
 - `RateLimiter`: janela fixa por chave `ratelimit:<nome>:<id>` (INCR + EXPIRE NX + TTL numa transação `MULTI`). **Falha fechado**: Redis fora do ar vira erro, não libera tentativas. O checkout tem 20 tentativas por hora por cliente.
 - BullMQ (`modules/jobs`): conexão própria, sem `commandTimeout` e com `maxRetriesPerRequest: null`, fechada pelo módulo. O agendamento é refeito a cada conexão pronta.
-- Limites em uso: login (20 por IP e 5 por email em 15 min), cadastro (10 por IP por hora), troca de CPF (5 por hora por cliente).
+- Limites em uso: login (10 por IP e 5 por email em 15 min), cadastro (10 por IP por hora), troca de CPF (5 por hora por cliente).
 
 ## Servidor HTTP
 
 `createHttpAdapter()` e `configureHttpApp()` em `src/shared/http/http-server.ts`:
 
-- `bodyLimit` 64 KiB, `requestTimeout` 30 s, `trustProxy` desligado (o IP do rate limit é o do socket).
+- `bodyLimit` 64 KiB, `requestTimeout` 30 s, `trustProxy` só para os endereços de `TRUSTED_PROXIES`; vazio, o IP dos limites é o do socket.
 - `HTTP_APP_OPTIONS = { bodyParser: false }` e o parser de `text/plain` removido: só JSON entra.
 - Hook `onSend`: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`, `Referrer-Policy: no-referrer` e `Cache-Control: no-store` (se a rota não definir outro).
 - CORS desligado (não há front de outra origem). HSTS e TLS ficam no proxy do futuro deploy.

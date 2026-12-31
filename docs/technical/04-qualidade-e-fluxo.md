@@ -4,8 +4,8 @@
 
 | Camada | Onde | Como roda | Hoje |
 |---|---|---|---|
-| Unitários | `src/**/*.spec.ts` | `npm test` (Jest, sem banco) | 205 testes: regras puras (catálogo, carrinho, estoque, frete, pedido, cobrança, assinatura do webhook, CPF, slug, Money), casos de uso das reservas, transação compartilhada, tokens, guards, env |
-| E2E | `test/*.e2e-spec.ts` | `npm run test:e2e` (Testcontainers sobe Postgres 17 e Redis 8 por suíte) | 168 testes em 12 suítes: health, auth, auth com Redis fora do ar, customers, catalog, cart, inventory, checkout, orders, payments (com o gateway simulado por HTTP), jobs, servidor HTTP |
+| Unitários | `src/**/*.spec.ts` | `npm test` (Jest, sem banco) | 206 testes: regras puras (catálogo, carrinho, estoque, frete, pedido, cobrança, assinatura do webhook, CPF, slug, Money), casos de uso das reservas, transação compartilhada, tokens, guards, env |
+| E2E | `test/*.e2e-spec.ts` | `npm run test:e2e` (Testcontainers sobe Postgres 17 e Redis 8 por suíte) | 171 testes em 13 suítes: health, auth, auth com Redis fora do ar, IP do cliente atrás de proxy, customers, catalog, cart, inventory, checkout, orders, payments (com o gateway simulado por HTTP), jobs, servidor HTTP |
 
 Regras do projeto:
 
@@ -50,7 +50,7 @@ Já feito:
 | Banco | Timeouts de statement e de transação ociosa; SQL cru só com template parametrizado |
 | Dependências | `npm audit --omit=dev`: em 30/12, 1 alerta alto em `mysql2`, que só vem junto do CLI do `prisma` e não é carregado (o banco é Postgres); a correção sugerida é ir ao Prisma 8 |
 
-Pendente antes do primeiro deploy: log estruturado com eventos de segurança (ASVS 16.3), roles separadas no Postgres, ACL e TLS no Redis, Dockerfile endurecido, limpeza de `refresh_tokens` expirados (job a criar), `trustProxy` e agrupamento IPv6 /64 nos limites por IP. Também a limpeza de `payment_events` antigos e a imagem de produção sem o `gateway-simulator`.
+Pendente antes do primeiro deploy: log estruturado com eventos de segurança (ASVS 16.3), roles separadas no Postgres, ACL e TLS no Redis, Dockerfile endurecido, limpeza de `refresh_tokens` expirados (job a criar), `TRUSTED_PROXIES` com o endereço do proxy e agrupamento IPv6 /64 nos limites por IP. Também a limpeza de `payment_events` antigos e a imagem de produção sem o `gateway-simulator`.
 
 ## Fluxo de trabalho
 

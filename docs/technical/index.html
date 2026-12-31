@@ -108,7 +108,7 @@ pre.dbml{background:var(--panel);border:1px solid var(--line);border-radius:6px;
 <g font-family="Schibsted Grotesk,system-ui,sans-serif" fill="currentColor">
 <rect x="20" y="16" width="480" height="48" rx="6" fill="none" stroke="currentColor" stroke-width="2.5"/>
 <text x="260" y="38" text-anchor="middle" font-weight="800" font-size="17">Fastify · 64 KiB · só JSON · headers</text>
-<text x="260" y="56" text-anchor="middle" font-size="13">requestTimeout 30 s · no-store · trustProxy off</text>
+<text x="260" y="56" text-anchor="middle" font-size="13">requestTimeout 30 s · no-store · trustProxy restrito</text>
 <line x1="260" y1="64" x2="260" y2="90" stroke="currentColor" stroke-width="2" marker-end="url(#ar)"/>
 <rect x="60" y="92" width="400" height="40" rx="6" fill="#1f4fff" stroke="none"/>
 <text x="260" y="117" text-anchor="middle" font-weight="700" font-size="15" fill="#fff">JwtAuthGuard → PermissionsGuard → pipe Zod</text>
@@ -139,8 +139,8 @@ pre.dbml{background:var(--panel);border:1px solid var(--line);border-radius:6px;
 <div class="stats">
 <div><b>10</b><span>módulos no ar</span></div>
 <div><b>54</b><span>rotas HTTP</span></div>
-<div><b>205</b><span>testes unitários</span></div>
-<div><b>168</b><span>testes e2e em 12 suítes</span></div>
+<div><b>206</b><span>testes unitários</span></div>
+<div><b>171</b><span>testes e2e em 13 suítes</span></div>
 <div><b>28</b><span>decisões registradas</span></div>
 <div><b>1</b><span>alerta alto do npm audit, no CLI do Prisma (não carregado pela API)</span></div>
 </div>
@@ -810,7 +810,7 @@ const done=[
 ['Banco','Timeouts de statement e de transação ociosa; SQL só parametrizado']
 ];
 $('secdone').innerHTML=done.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('');
-$('secpend').innerHTML=['Log estruturado com eventos de segurança (ASVS 16.3)','Roles separadas no Postgres','ACL e TLS no Redis','Dockerfile endurecido','Limpeza de refresh_tokens expirados','trustProxy e agrupamento IPv6 /64','Limpeza de payment_events antigos'].map(t=>`<li>${t}</li>`).join('');
+$('secpend').innerHTML=['Log estruturado com eventos de segurança (ASVS 16.3)','Roles separadas no Postgres','ACL e TLS no Redis','Dockerfile endurecido','Limpeza de refresh_tokens expirados','TRUSTED_PROXIES do deploy e agrupamento IPv6 /64','Limpeza de payment_events antigos'].map(t=>`<li>${t}</li>`).join('');
 
 const adrs=[
 ['12/12','D1','Monólito modular em NestJS','Fronteiras por exports; extrair um módulo depois é trocar a chamada por mensagem.','arq',0],

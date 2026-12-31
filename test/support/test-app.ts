@@ -26,7 +26,7 @@ export interface TestApp {
 
 /** Sobe Postgres e Redis reais, aplica as migrações e inicia a aplicação inteira. */
 export async function startTestApp(
-  options: { jobs?: boolean; gatewayUrl?: string } = {},
+  options: { jobs?: boolean; gatewayUrl?: string; trustedProxies?: string[] } = {},
 ): Promise<TestApp> {
   const [postgres, redis] = await Promise.all([
     new PostgreSqlContainer('postgres:17-alpine').start(),
@@ -53,7 +53,7 @@ export async function startTestApp(
   const { configureHttpApp, createHttpAdapter, HTTP_APP_OPTIONS } =
     await import('../../src/shared/http/http-server.js');
   const app = moduleRef.createNestApplication<NestFastifyApplication>(
-    createHttpAdapter(),
+    createHttpAdapter(options.trustedProxies ?? []),
     HTTP_APP_OPTIONS,
   );
   configureHttpApp(app);

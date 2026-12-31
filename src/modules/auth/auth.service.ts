@@ -18,7 +18,7 @@ const TOO_MANY_LOGINS = 'Muitas tentativas de login; tente de novo mais tarde';
 
 /** Por IP conta toda tentativa; por email, também (zerado no login certo). Janela de 15 min. */
 export const LOGIN_LIMITS = {
-  ip: { name: 'login-ip', max: 20, windowSeconds: 15 * 60, message: TOO_MANY_LOGINS },
+  ip: { name: 'login-ip', max: 10, windowSeconds: 15 * 60, message: TOO_MANY_LOGINS },
   email: { name: 'login-email', max: 5, windowSeconds: 15 * 60, message: TOO_MANY_LOGINS },
 } satisfies Record<string, RateLimit>;
 

@@ -111,11 +111,19 @@ describe('Auth (e2e, Postgres e Redis reais)', () => {
       expect(Number(res.headers['retry-after'])).toBeGreaterThan(0);
     });
 
-    it('bloqueia o IP depois de 20 tentativas, com emails diferentes', async () => {
-      for (let i = 0; i < 20; i++) await login(newEmail(), 'senha-errada-1').expect(401);
+    it('bloqueia o IP depois de 10 tentativas, com emails diferentes', async () => {
+      for (let i = 0; i < 10; i++) await login(newEmail(), 'senha-errada-1').expect(401);
 
       const res = await login(newEmail(), 'senha-errada-1').expect(429);
       expect(Number(res.headers['retry-after'])).toBeGreaterThan(0);
+    });
+
+    it('sem proxy configurado, trocar o X-Forwarded-For não escapa do limite por IP', async () => {
+      const attempt = (i: number) =>
+        login(newEmail(), 'senha-errada-1').set('x-forwarded-for', `203.0.113.${i}`);
+      for (let i = 0; i < 10; i++) await attempt(i).expect(401);
+
+      await attempt(99).expect(429);
     });
 
     it('o login certo zera o contador de falhas do email', async () => {
