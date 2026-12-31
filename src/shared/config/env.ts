@@ -3,6 +3,14 @@ import { z } from 'zod';
 /** Valor de exemplo do .env.example. Está no repositório, então nunca pode valer como segredo. */
 export const JWT_SECRET_PLACEHOLDER = 'troque-por-um-segredo-com-pelo-menos-32-caracteres';
 
+/** Segredo aleatório com ao menos 256 bits; os textos de exemplo ("troque-por-...") não valem. */
+const secretSchema = z
+  .string()
+  .min(32, 'use ao menos 32 caracteres')
+  .refine((secret) => !secret.startsWith('troque-'), {
+    error: 'troque o valor de exemplo (gere com: openssl rand -hex 32)',
+  });
+
 export const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(3333),
@@ -14,6 +22,16 @@ export const envSchema = z.object({
   SHIPPING_FREE_ABOVE_CENTS: z.coerce.number().int().min(0).default(29_900),
   /** Desligado, este processo não agenda nem executa os jobs (só atende HTTP). */
   JOBS_ENABLED: z.stringbool().default(true),
+  /** Endereço do gateway de pagamento, sem caminho: as rotas partem da raiz. */
+  PAYMENT_GATEWAY_URL: z
+    .url({ protocol: /^https?$/ })
+    .regex(/^[^/]+\/\/[^/?#]+\/?$/, 'use só o endereço, sem caminho'),
+  PAYMENT_GATEWAY_API_KEY: secretSchema,
+  /** Segredos dos webhooks, separados por vírgula: na troca, o novo e o antigo valem juntos. */
+  PAYMENT_WEBHOOK_SECRETS: z
+    .string()
+    .transform((list) => list.split(',').map((secret) => secret.trim()))
+    .pipe(z.array(secretSchema).min(1).max(3)),
   // Segredo HMAC dos access tokens (HS256): aleatório, com ao menos 256 bits (OWASP).
   JWT_SECRET: z
     .string()

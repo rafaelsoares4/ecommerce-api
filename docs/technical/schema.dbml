@@ -289,6 +289,7 @@ Table orders {
   state char(2) [not null]
   expires_at timestamptz [not null, note: 'prazo do pagamento: 30 min']
   paid_at timestamptz [note: 'CHECK: nulo em PENDING, preenchido em PAID, SHIPPED e DELIVERED']
+  refunded_at timestamptz [note: 'CHECK: só em CANCELED com paid_at']
   cancel_reason "OrderCancelReason" [note: 'CHECK: preenchido se e só se CANCELED']
   idempotency_key text [not null]
   request_hash text [not null]
@@ -301,7 +302,7 @@ Table orders {
     (status, id)
     (status, expires_at)
   }
-  Note: 'Endereço e valores são cópias da compra. Reembolso pendente = CANCELED com paid_at.'
+  Note: 'Endereço e valores são cópias da compra. Reembolso pendente = CANCELED com paid_at e sem refunded_at.'
 }
 
 Table order_items {
@@ -331,6 +332,56 @@ Table order_status_changes {
     (order_id, id)
   }
   Note: 'Só de inclusão: trigger order_status_changes_append_only recusa UPDATE e DELETE.'
+}
+
+// ---- payments -------------------------------------------------------------------------------
+
+Enum "PaymentStatus" {
+  PENDING
+  PAID
+  EXPIRED
+  REFUND_PENDING
+  REFUNDED
+  UNDER_REVIEW
+}
+
+Enum "RefundReason" {
+  ORDER_CANCELED
+  PAYMENT_REFUSED
+}
+
+Table payments {
+  id uuid [pk]
+  order_id uuid [not null, unique, ref: - orders.id, note: 'ON DELETE RESTRICT']
+  status "PaymentStatus" [not null, default: 'PENDING']
+  amount_cents bigint [not null, note: 'CHECK (amount_cents > 0); cópia do total do pedido']
+  gateway_charge_id text [unique, note: 'nulo até o gateway responder']
+  pix_code text
+  expires_at timestamptz [not null, note: '1 min antes do prazo do pedido']
+  paid_at timestamptz [note: 'CHECK: nulo em PENDING e EXPIRED, livre em UNDER_REVIEW, preenchido nos outros']
+  refund_reason "RefundReason" [note: 'CHECK: preenchido se e só se REFUND_PENDING ou REFUNDED']
+  refunded_at timestamptz [note: 'CHECK: preenchido se e só se REFUNDED']
+  next_check_at timestamptz [note: 'próxima consulta ao gateway; o webhook adianta']
+  attempts int [not null, default: 0, note: 'CHECK (attempts >= 0)']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null]
+
+  indexes {
+    next_check_at
+    (status, id)
+  }
+}
+
+Table payment_events {
+  id text [pk, note: 'id do evento no gateway']
+  type text [not null]
+  gateway_charge_id text [not null]
+  payment_id uuid [ref: > payments.id, note: 'nulo = referência desconhecida; ON DELETE RESTRICT']
+  received_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    payment_id
+  }
 }
 
 // ---- grupos (um por módulo dono) ------------------------------------------------------------
@@ -373,4 +424,9 @@ TableGroup orders {
   orders
   order_items
   order_status_changes
+}
+
+TableGroup payments {
+  payments
+  payment_events
 }

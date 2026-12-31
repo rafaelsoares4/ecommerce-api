@@ -24,7 +24,12 @@ import { PrismaOrderRepository } from './infra/prisma-order.repository';
     { provide: UNIT_OF_WORK, useExisting: Transactions },
     { provide: CLOCK, useValue: systemClock },
   ],
-  // Fronteira do módulo: pagamentos confirma o pedido; o job cancela os vencidos.
-  exports: [OrderLifecycle],
+  // Fronteira do módulo: pagamentos lê o pedido, confirma e marca o reembolso; o job cancela
+  // os vencidos.
+  exports: [OrderLifecycle, OrderQueries],
 })
 export class OrdersModule {}
+
+/** O pagamento chegou, mas o pedido não pode ser atendido: quem chama devolve o dinheiro. */
+export { PaymentRefusedError } from './domain/order';
+export type { OrderStatus } from './domain/order';

@@ -52,6 +52,7 @@ describe('JwtAuthGuard', () => {
         'inventory:write',
         'orders:read',
         'orders:write',
+        'payments:read',
         'shipping:read',
         'shipping:write',
       ],

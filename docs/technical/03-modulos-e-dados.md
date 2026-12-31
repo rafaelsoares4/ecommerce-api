@@ -112,9 +112,25 @@ A lista completa de rotas está no [README](../../README.md#rotas). Aqui, o que 
 - **`Checkout.place`**: calcula preço e frete, abre a transação, trava o carrinho, confere a chave de novo, confere itens e total, grava o pedido, passa a reserva e esvazia o carrinho.
 - **`OrderLifecycle`**: `confirmPayment`, `cancelOwn`, `cancelByAdmin`, `ship`, `deliver` e `cancelExpired`. Todas travam a linha do pedido antes de ler o status.
 
+## payments (hexagonal)
+
+**Dono de**: `payments`, `payment_events`.
+
+| Rota | Comportamento |
+|---|---|
+| `POST /me/orders/:id/payment` | Pix com o total do pedido. Repetir devolve o mesmo (200). 404 se o pedido é de outro; 422 fora do prazo ou já pago; 503 com o gateway fora do ar (tentar de novo não cobra duas vezes); 429 acima de 20 em 10 min. |
+| `GET /me/orders/:id/payment` | Situação, valor, datas e, enquanto dá para pagar, o código. 404 sem cobrança. |
+| `GET /admin/payments` | Lista por status, sem o código Pix. Exige `payments:read`. |
+| `POST /webhooks/payments` | Headers `webhook-id`, `webhook-timestamp` e `webhook-signature` (`v1,<base64>`). 401 sem assinatura válida; 400 fora do formato; 200 depois de gravar, também para repetido. |
+
+- **`PaymentSettlement.run`** é uma rodada do job: abre o reembolso dos pedidos pagos que foram cancelados e consulta no gateway as cobranças com `next_check_at` vencido. O webhook só põe `next_check_at` em agora.
+- **Nada de aviso perdido**: ao encerrar uma cobrança vencida, a consulta seguinte só é apagada se ninguém a mudou desde a leitura.
+- **Pagamento recusado** (prazo, cancelamento, estoque): a transação da confirmação é desfeita inteira, e outra marca `REFUND_PENDING`.
+- **Cliente do gateway** (`http-payment-gateway.ts`): prazo de 5 s, sem seguir redirecionamento, resposta validada com Zod. O log traz método, caminho e status, nunca corpo ou chave.
+
 ## jobs
 
-`MaintenanceJobs` agenda na fila `maintenance`: `cancel-expired-orders` (1 min, até 100 pedidos por vez) e `delete-ended-reservations` (10 min). Falha de um pedido não segura os outros e aparece no log.
+`MaintenanceJobs` agenda na fila `maintenance`: `cancel-expired-orders` (1 min, até 100 pedidos por vez), `delete-ended-reservations` (10 min) e `settle-payments` (5 s). Falha de um pedido não segura os outros e aparece no log.
 
 ## Modelo de dados
 
@@ -142,6 +158,8 @@ erDiagram
   product_variants ||--o{ order_items : ""
   orders ||--o{ order_status_changes : ""
   users ||--o{ order_status_changes : "autor"
+  orders ||--o| payments : ""
+  payments ||--o{ payment_events : ""
 ```
 
 O diagrama completo, com colunas, chaves e as regras escritas à mão, está em [schema.dbml](schema.dbml) (abre no [dbdiagram.io](https://dbdiagram.io/d)) e na seção Banco do `index.html`.
@@ -161,9 +179,11 @@ O diagrama completo, com colunas, chaves e as regras escritas à mão, está em 
 | `stock_movements` | `id` | CHECK do sinal por tipo (entrada e devolução somam, venda subtrai, ajuste não é 0); CHECK `on_hand_after >= 0`; trigger recusa UPDATE e DELETE |
 | `stock_reservations` | `(holder, variant_id)` | CHECK `quantity > 0`; CHECK `expires_at <= held_since + 2 h`; índices `(variant_id, expires_at)` e `expires_at` |
 | `shipping_rates` | `state` | CHECK UF com duas maiúsculas; CHECK `price_cents >= 0` |
-| `orders` | `id` | `(user_id, idempotency_key)` único; CHECK total = subtotal + frete; CHECK `paid_at` e `cancel_reason` coerentes com o status |
+| `orders` | `id` | `(user_id, idempotency_key)` único; CHECK total = subtotal + frete; CHECK `paid_at`, `cancel_reason` e `refunded_at` coerentes com o status |
 | `order_items` | `(order_id, variant_id)` | CHECK `quantity > 0` e `unit_price_cents >= 0`; FKs com `RESTRICT` |
 | `order_status_changes` | `id` | trigger recusa UPDATE e DELETE |
+| `payments` | `id` | `order_id` e `gateway_charge_id` únicos; CHECK `amount_cents > 0`; CHECK `paid_at`, `refund_reason` e `refunded_at` coerentes com o status; índices `next_check_at` e `(status, id)`; em `orders`, índice parcial dos reembolsos pendentes |
+| `payment_events` | `id` (do gateway) | a chave recusa o evento repetido |
 
 ### Migrações
 
@@ -178,5 +198,6 @@ O diagrama completo, com colunas, chaves e as regras escritas à mão, está em 
 | `20261218220713_reservation_hold_cap` | `held_since` e CHECK do teto de 2 h da reserva (à mão) |
 | `20261230175904_order_movement_types` | Tipos `SALE` e `RETURN` (sozinhos: o Postgres não usa valor novo de enum na transação que o cria) |
 | `20261230175905_orders` | Frete e pedidos; CHECKs e trigger (à mão) |
+| `20261231120000_payments` | Cobranças, eventos e `orders.refunded_at`; CHECKs e índice parcial (à mão) |
 
 Migração nova sai de `npm run prisma:migrate -- --create-only --name <nome>`; regra que o schema não expressa (CHECK, índice parcial) é acrescentada à mão no SQL, com um comentário e um e2e que tenta violar a regra.

@@ -29,7 +29,7 @@ Fonte: capítulos em [github.com/OWASP/ASVS, tag v5.0.0](https://github.com/OWAS
 | V14 | 14.1.1 (L2) dados sensíveis classificados. 14.2.1 dado sensível nunca na URL. 14.2.2 (L2) dado sensível fora de cache do servidor, ou expirado. 14.3.2 (L2) `Cache-Control: no-store` em resposta com dado sensível. |
 | V16 | 16.2.1–16.2.5 (L2) log com quando, onde, quem e o quê, em UTC, estruturado, sem credencial nem dado de pagamento. 16.3.1–16.3.4 (L2) logar autenticações (sucesso e falha), falhas de autorização, tentativas de burlar regra de negócio e erros inesperados. 16.4.1 (L2) sem injeção em log. 16.5.1 (L2) erro genérico para o cliente. 16.5.3 (L2) falhar fechado. |
 
-O ASVS não tem requisito específico sobre assinatura de webhook; a cheat sheet de webhook entra junto com o módulo de pagamentos.
+O ASVS não tem requisito específico sobre assinatura de webhook; vale a seção Webhooks, abaixo.
 
 ## API Security Top 10 (2023)
 
@@ -155,6 +155,25 @@ Fonte: [Secrets Management Cheat Sheet](https://cheatsheetseries.owasp.org/cheat
 - Variável de ambiente é aceitável sem opção melhor, mas vaza para processos filhos e dumps; o preferível é injeção em runtime pelo orquestrador ou por um cofre.
 - Escopo mínimo, rotação (de preferência automática), revogação rápida; segredos de produção separados dos de desenvolvimento e do CI.
 - Segredo commitado: revogar e rotacionar primeiro, limpar o histórico depois.
+
+## Webhooks
+
+Fontes: [Webhook Security Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Webhook_Security_Cheat_Sheet.html) e, como exemplo de fornecedor, a [doc de webhooks da Stripe](https://docs.stripe.com/webhooks) (lida em parte).
+
+- HMAC-SHA256 sobre id, horário e corpo cru; interpretar o JSON só depois de conferir. Comparação em tempo constante.
+- Tolerância de horário curta (5 min). Aceitar só a versão de assinatura conhecida e mais de um segredo durante a troca.
+- 401 genérico para assinatura ausente ou errada, 400 para corpo malformado, 200 para o repetido já autenticado. 2xx só depois de guardar o evento.
+- Guardar o id dos eventos por mais tempo que as retentativas do fornecedor. Não contar com a ordem de chegada: buscar o estado atual.
+- Segredo aleatório de 32 bytes ou mais, fora do código. Limite de corpo, só POST, schema estrito.
+- Logar id, tipo e resultado; nunca corpo, segredo ou assinatura.
+
+## Gateway de pagamento
+
+Fonte: [Payment Gateway Integration Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Third_Party_Payment_Gateway_Integration_Cheat_Sheet.html). Não trata de Pix nem de reembolso: essas regras são nossas (ARCHITECTURE.md, Pagamentos).
+
+- Conferir valor, moeda e pedido contra o registro próprio, e o estado no servidor do gateway, antes de entregar.
+- Aviso atrasado não se descarta: concilia-se.
+- Nunca guardar o código de segurança do cartão.
 
 ## Lógica de negócio
 

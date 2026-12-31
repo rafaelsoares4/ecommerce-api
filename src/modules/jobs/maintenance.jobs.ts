@@ -11,6 +11,7 @@ import { inspect } from 'node:util';
 import type { Env } from '../../shared/config/env';
 import { StockReservations } from '../inventory/application/stock-reservations';
 import { OrderLifecycle } from '../orders/application/order-lifecycle';
+import { PaymentSettlement } from '../payments/application/payment-settlement';
 
 export const MAINTENANCE_QUEUE = 'maintenance';
 
@@ -18,6 +19,7 @@ export const MAINTENANCE_QUEUE = 'maintenance';
 const SCHEDULE = {
   'cancel-expired-orders': 60_000,
   'delete-ended-reservations': 10 * 60_000,
+  'settle-payments': 5_000,
 } as const;
 export type MaintenanceJob = keyof typeof SCHEDULE;
 
@@ -37,6 +39,7 @@ export class MaintenanceJobs implements OnApplicationBootstrap, OnModuleDestroy 
     private readonly config: ConfigService<Env, true>,
     private readonly orders: OrderLifecycle,
     private readonly reservations: StockReservations,
+    private readonly payments: PaymentSettlement,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -95,6 +98,8 @@ export class MaintenanceJobs implements OnApplicationBootstrap, OnModuleDestroy 
       }
       case 'delete-ended-reservations':
         return this.reservations.releaseExpired();
+      case 'settle-payments':
+        return this.payments.run();
       default:
         throw new Error(`Job desconhecido: ${job.name}`);
     }

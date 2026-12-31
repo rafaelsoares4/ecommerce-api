@@ -29,6 +29,11 @@ flowchart LR
   Shipping[shipping] -->|exporta ShippingService| Orders
   Inventory --> Orders
   Orders -->|exporta OrderLifecycle| Jobs[jobs]
+  Orders -->|exporta OrderLifecycle e OrderQueries| Payments[payments]
+  Payments -->|exporta PaymentSettlement| Jobs
+  Payments --> DB
+  Payments --> Redis
+  Payments <-->|HTTP e webhook| Gateway[(gateway simulado)]
   Inventory --> Jobs
   Inventory --> DB
   Shipping --> DB
@@ -45,7 +50,7 @@ flowchart LR
 | Padrão | Quando | Módulos | Estrutura |
 |---|---|---|---|
 | Camadas | Cadastros e regras simples | catalog, customers, auth, cart, shipping | `controller` (HTTP) → `service` (regras e orquestração) → `repository` (Prisma); regras puras em `*-rules.ts`, testadas sem banco; `views` para o formato da resposta |
-| Hexagonal | Regra de negócio rica | inventory, orders; payments (futuro) | `domain/` (TypeScript puro), `application/` (casos de uso e portas), `infra/` (adaptadores) |
+| Hexagonal | Regra de negócio rica | inventory, orders, payments | `domain/` (TypeScript puro), `application/` (casos de uso e portas), `infra/` (adaptadores) |
 
 Um módulo escolhe um padrão e segue o modelo inteiro.
 
@@ -134,7 +139,7 @@ Os services lançam erros de aplicação, sem depender do Nest. O `ApplicationEr
 
 ## Configuração
 
-`src/shared/config/env.ts` valida o ambiente com Zod na subida: `NODE_ENV`, `PORT`, `DATABASE_URL` (postgres), `REDIS_URL` (redis ou rediss), `JWT_SECRET` (≥ 32 caracteres e diferente do valor de exemplo do `.env.example`). O resto do código lê por `ConfigService<Env, true>`, tipado.
+`src/shared/config/env.ts` valida o ambiente com Zod na subida: `NODE_ENV`, `PORT`, `DATABASE_URL` (postgres), `REDIS_URL` (redis ou rediss), `JWT_SECRET` (≥ 32 caracteres e diferente do valor de exemplo do `.env.example`), `PAYMENT_GATEWAY_URL`, `PAYMENT_GATEWAY_API_KEY` e `PAYMENT_WEBHOOK_SECRETS` (mesma regra do segredo do JWT). O resto do código lê por `ConfigService<Env, true>`, tipado.
 
 ## Banco
 

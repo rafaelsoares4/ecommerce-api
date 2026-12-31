@@ -28,6 +28,7 @@ src/
     jobs/         # agendamento (BullMQ), sem regra → chama casos de uso
     payments/     # gateway, webhooks               → hexagonal
     health/       # GET /health
+  gateway-simulator/  # gateway de pagamento de mentira: outro programa (dev e testes)
   shared/         # config, banco, Redis (e rate limit), auth (guards, JWT), erros, http
   cli/            # scripts de operação (criar admin)
   generated/      # cliente do Prisma (gerado, fora do git)
@@ -136,18 +137,36 @@ O RBAC não cobre **autorização por recurso** (um cliente ver só os próprios
 
 ## Pedidos
 
-- **Módulo hexagonal** (`orders/`): `domain/order.ts` (transições, prazo, teto), `application/` (`Checkout`, `OrderLifecycle`, `OrderQueries` e a porta `OrderRepository`), `infra/`. Exporta só `OrderLifecycle`.
+- **Módulo hexagonal** (`orders/`): `domain/order.ts` (transições, prazo, teto), `application/` (`Checkout`, `OrderLifecycle`, `OrderQueries` e a porta `OrderRepository`), `infra/`. Exporta `OrderLifecycle` e `OrderQueries`.
 - **Checkout**: `GET /me/checkout?addressId=` mostra itens, frete e total. `POST /me/orders` recebe o endereço e o total que o cliente viu (`expectedTotalCents`); se o carrinho ou o total mudou, 409 e nada é criado. Preço, nome, SKU, opções e endereço são copiados para o pedido.
 - **Idempotência**: header `Idempotency-Key` obrigatório (16 a 128 caracteres), único por cliente e preso ao corpo por hash. Repetir devolve o mesmo pedido, inclusive com envios simultâneos (a trava do carrinho os põe em fila); a mesma chave com outros dados é 422.
-- **Estados**: `PENDING → PAID → SHIPPED → DELIVERED`, e `CANCELED` a partir de `PENDING` ou `PAID` (o cliente e o admin cancelam até o envio). Reembolso pendente não é um estado: é `CANCELED` com `paid_at` (`refundPending`), e quem o executa é o módulo de pagamentos.
+- **Estados**: `PENDING → PAID → SHIPPED → DELIVERED`, e `CANCELED` a partir de `PENDING` ou `PAID` (o cliente e o admin cancelam até o envio). Reembolso pendente não é um estado: é `CANCELED` com `paid_at` e sem `refunded_at` (`refundPending`), e quem o executa é o módulo de pagamentos.
 - **Prazo de 30 min** para pagar (decisão do usuário, 30/12), com a reserva de estoque vencendo junto. Pagamento depois do prazo é recusado, porque as unidades já podem ser de outro; o módulo de pagamentos devolve o dinheiro. O job `cancel-expired-orders` cancela os vencidos a cada minuto.
 - **Pagamento** não tem rota: `OrderLifecycle.confirmPayment` é chamado pelo módulo de pagamentos. Repetir não tem efeito; com o prazo vencido, o pedido cancelado ou sem estoque, lança `PaymentRefusedError`, e o dinheiro deve ser devolvido.
-- **Exceção à regra 3**: `Checkout` usa o `RateLimiter` de `shared/` direto, sem porta. É um serviço transversal do projeto, sem outra implementação à vista.
+- **Exceção à regra 3**: `Checkout` e `OrderPayment` (pagamentos) usam o `RateLimiter` de `shared/` direto, sem porta. É um serviço transversal do projeto, sem outra implementação à vista.
 - **Limites**: 3 pedidos aguardando pagamento por cliente e 20 tentativas de checkout por hora (429; falha fechado sem Redis).
 - **Limite conhecido** (revisão de segurança, 30/12): o prazo do pedido não pago não conta no teto de 2 h da reserva do carrinho, então uma conta pode alternar carrinho e pedido vencido e manter unidades presas, dentro dos limites acima. Opção em aberto: um teto diário de pedidos não pagos por cliente.
 - **Travas**: no checkout, carrinho → saldos em ordem de variante → reservas. Nas mudanças de status, pedido → saldos. Toda mudança trava a linha do pedido antes de ler o status.
 - **Banco**: CHECK de total = subtotal + frete, de `paid_at` e de `cancel_reason` coerentes com o status; `order_status_changes` só aceita inclusão (trigger).
 - **Privacidade**: pedido de outro cliente é 404. A lista do admin não traz endereço; o cliente não vê quem da equipe mexeu no pedido.
+
+## Pagamentos
+
+- **Módulo hexagonal** (`payments/`): `domain/payment.ts` (transições, conferência com o gateway, intervalos), `application/` (`OrderPayment`, `ChargeRegistration`, `PaymentSettlement` e as portas `PaymentRepository` e `PaymentGateway`), `infra/` (Prisma, cliente HTTP do gateway, assinatura do webhook). Só Pix; cartão fica para depois.
+- **Uma cobrança por pedido** (`order_id` único), com o total gravado no pedido, nunca um valor de quem chama. `POST /me/orders/:id/payment` devolve sempre a mesma. A linha é gravada antes de chamar o gateway, e a chamada leva uma chave de idempotência: se a resposta se perde, repetir não cobra de novo.
+- **O Pix vence 1 min antes do pedido**, para o pagamento do último minuto ser confirmado no prazo. No minuto final não se cria cobrança (422).
+- **O webhook avisa, o gateway decide.** `POST /webhooks/payments` confere a assinatura (HMAC-SHA256 de `id.horário.corpo`, tolerância de 5 min) sobre o corpo cru, antes de interpretá-lo, grava o evento e responde 200. O job `settle-payments` (5 s) consulta a cobrança no gateway e age conforme a resposta. Por isso aviso repetido, fora de ordem ou perdido dá no mesmo.
+- **Conciliação**: sem aviso, a cobrança em aberto é consultada a cada 2 min; a vencida, mais uma vez 1 h depois do vencimento, para achar o pagamento atrasado. Falha espera 30 s e dobra até 1 h (`attempts`, `next_check_at`). Com o gateway fora do ar, a rodada para na primeira cobrança; lento, ela para em 30 s, porque os outros jobs usam a mesma fila.
+- **Estados**: `PENDING → PAID → REFUND_PENDING → REFUNDED`, mais `EXPIRED` e `UNDER_REVIEW`. Vencida ainda pode virar paga (banco que confirma com atraso), e aí o dinheiro volta.
+- **Reembolso automático e total** (decisão do usuário, 31/12): pedido pago e cancelado (`ORDER_CANCELED`), ou dinheiro que chegou quando o pedido não podia mais ser atendido (`PAYMENT_REFUSED`: prazo, cancelamento ou estoque). A recusa só devolve cobrança ainda não confirmada; `ORDER_CANCELED`, só a já paga. Depois de uma falha, consulta a cobrança antes de pedir o reembolso de novo.
+- **`UNDER_REVIEW`**: valor, moeda ou referência diferente do que cobramos. Nada é confirmado nem devolvido; aparece no log de erro e em `GET /admin/payments` (`payments:read`). **Limite conhecido**: resolver é manual, ainda sem rota.
+- **Transação**: a chamada ao gateway fica fora dela; depois, a cobrança é travada e o estado conferido de novo. Cobrança paga e pedido confirmado são gravados juntos. Ordem das travas: cobrança → pedido → saldos.
+- **Segredos**: `PAYMENT_GATEWAY_API_KEY` e `PAYMENT_WEBHOOK_SECRETS` (até 3, separados por vírgula; na troca, o novo e o antigo valem juntos).
+- **Limites**: 20 pedidos de Pix por cliente a cada 10 min (falha fechado sem Redis). O webhook não tem limite de taxa: a assinatura é conferida em memória, com corpo de até 64 KiB, antes de qualquer acesso ao banco.
+- **Limite conhecido**: quem pagou no prazo, mas só pôde ser confirmado depois dele (gateway ou API fora do ar), recebe o dinheiro de volta, porque o estoque já foi solto. Pagamento que o gateway só confirme mais de 1 h após o vencimento, e sem aviso, não é visto.
+- **Limite conhecido**: cobrança que o gateway diz não conhecer (404) é tentada de novo a cada hora, sem fim; aparece no log de erro e em `failedAttempts` na lista da equipe. Pedido recusado por falta de estoque segue `PENDING`, com a reserva dos outros itens, até o prazo de 30 min ou o cancelamento; o dinheiro volta antes disso.
+- **Pendência**: `payment_events` cresce a cada aviso e nada o limpa.
+- **Gateway simulado** (`src/gateway-simulator/`, `npm run gateway`): outro programa, em memória, só em `127.0.0.1`. Não importa a API nem é importado por ela; atrasa, falha, repete e perde avisos sob comando. Fica fora da imagem de produção.
 
 ## Jobs
 
@@ -183,6 +202,6 @@ Feature nova entra com teste. Bug em fluxo importante entra com um teste que rep
 
 ## Roteiro
 
-1. **Fase 1, núcleo:** este monólito, módulo a módulo (catálogo ✓ → clientes/auth ✓ → carrinho ✓ → estoque ✓ → pedidos ✓ → pagamentos simulados).
+1. **Fase 1, núcleo:** este monólito, módulo a módulo (catálogo ✓ → clientes/auth ✓ → carrinho ✓ → estoque ✓ → pedidos ✓ → pagamentos simulados ✓).
 2. **Fase 2, primeiro serviço distribuído:** extrair pagamentos ou estoque para um serviço TypeScript separado, com RabbitMQ ou Kafka, outbox e saga.
 3. **Fase 3, operar em escala:** Kubernetes local, OpenTelemetry e teste de carga com k6.
