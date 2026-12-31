@@ -23,10 +23,12 @@ import type {
   UpdateProductDto,
   UpdateVariantDto,
 } from './dto/product.dto';
+import { imageKey } from '../images/image-rules';
+import { ImageStorage } from '../images/image-storage';
 import { StockLevels } from '../../inventory/application/stock-levels';
 import { ProductsRepository } from './products.repository';
-import type { Page, ProductRecord, ProductSummary, VariantSnapshot } from './products.types';
-import { toAdminView, toPublicView } from './products.views';
+import type { ProductRecord, VariantSnapshot } from './products.types';
+import { toAdminView, toImageView, toPublicView, type ImageUrl } from './products.views';
 
 /** Constraints únicas do catálogo (ver a migração) e a mensagem de cada uma. */
 const CONFLICT_MESSAGES: Record<string, string> = {
@@ -41,7 +43,11 @@ export class ProductsService {
   constructor(
     private readonly products: ProductsRepository,
     private readonly stock: StockLevels,
+    private readonly storage: ImageStorage,
   ) {}
+
+  private readonly imageUrl: ImageUrl = (productId, imageId) =>
+    this.storage.urlOf(imageKey(productId, imageId));
 
   // ---- vitrine -------------------------------------------------------------------------------
 
@@ -56,12 +62,13 @@ export class ProductsService {
     });
     const stock = await this.stock.statusOf(items.flatMap((item) => item.activeVariantIds));
     return {
-      items: items.map(({ id, name, slug, category, priceFromCents, activeVariantIds }) => ({
+      items: items.map(({ id, name, slug, category, priceFromCents, cover, activeVariantIds }) => ({
         id,
         name,
         slug,
         category,
         priceFromCents,
+        cover: cover && toImageView(id, cover, this.imageUrl),
         inStock: activeVariantIds.some((v) => (stock.get(v) ?? 'OUT_OF_STOCK') !== 'OUT_OF_STOCK'),
       })),
       nextCursor,
@@ -74,7 +81,7 @@ export class ProductsService {
       throw new NotFoundError('Produto não encontrado');
     }
     const stock = await this.stock.statusOf(product.variants.map((v) => v.id));
-    return toPublicView(product, stock);
+    return toPublicView(product, stock, this.imageUrl);
   }
 
   // ---- outros módulos ------------------------------------------------------------------------
@@ -92,7 +99,7 @@ export class ProductsService {
     status?: ProductStatus;
     cursor?: string;
     limit: number;
-  }): Promise<Page<ProductSummary>> {
+  }) {
     const { items, nextCursor } = await this.products.list({
       statuses: query.status ? [query.status] : [...PRODUCT_STATUSES],
       requireActiveVariant: false,
@@ -101,20 +108,21 @@ export class ProductsService {
       limit: query.limit,
     });
     return {
-      items: items.map(({ id, name, slug, status, category, priceFromCents }) => ({
+      items: items.map(({ id, name, slug, status, category, priceFromCents, cover }) => ({
         id,
         name,
         slug,
         status,
         category,
         priceFromCents,
+        cover: cover && toImageView(id, cover, this.imageUrl),
       })),
       nextCursor,
     };
   }
 
   async getForAdmin(id: string) {
-    return toAdminView(await this.mustFind(id));
+    return toAdminView(await this.mustFind(id), this.imageUrl);
   }
 
   /** Cria como rascunho: só aparece na vitrine depois de publicado. */

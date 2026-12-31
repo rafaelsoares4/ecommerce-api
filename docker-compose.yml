@@ -29,6 +29,25 @@ services:
       timeout: 5s
       retries: 10
 
+  # Fotos de produto (compatível com S3). Depois de subir, uma vez: npm run storage:setup
+  storage:
+    image: versity/versitygw:v1.12.0
+    container_name: ecommerce-storage
+    environment:
+      ROOT_ACCESS_KEY: ecommerce
+      ROOT_SECRET_KEY: ecommerce-local-only
+    command: ['--port', ':7070', '--health', '/_/health', 'posix', '/data']
+    ports:
+      - '127.0.0.1:7070:7070'
+    volumes:
+      - storage-data:/data
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:7070/_/health']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
 volumes:
+  storage-data:
   postgres-data:
   redis-data:

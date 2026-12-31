@@ -53,6 +53,7 @@ model Product {
   category    Category         @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   options     ProductOption[]
   variants    ProductVariant[]
+  images      ProductImage[]
   createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -82,9 +83,30 @@ model OptionValue {
   value    String
   position Int
   variants VariantOptionValue[]
+  images   ProductImage[]
 
   @@unique([optionId, value])
   @@map("option_values")
+}
+
+/// Foto do produto. O arquivo fica no armazenamento, em `products/<product_id>/<id>.webp`.
+model ProductImage {
+  id            String       @id @db.Uuid
+  productId     String       @map("product_id") @db.Uuid
+  product       Product      @relation(fields: [productId], references: [id], onDelete: Restrict)
+  /// Valor de opção que a foto mostra (Cor = Azul); nulo quando vale para o produto todo.
+  optionValueId String?      @map("option_value_id") @db.Uuid
+  optionValue   OptionValue? @relation(fields: [optionValueId], references: [id], onDelete: Restrict)
+  alt           String
+  width         Int
+  height        Int
+  /// Ordem de exibição; a primeira é a capa. Pode ter buracos depois de uma exclusão.
+  position      Int
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([productId, position])
+  @@index([optionValueId])
+  @@map("product_images")
 }
 
 model ProductVariant {

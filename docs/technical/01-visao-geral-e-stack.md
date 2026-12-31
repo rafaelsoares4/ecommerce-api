@@ -24,7 +24,8 @@ API de e-commerce escrita como projeto de estudo, com qualidade de produção co
 | 18/12 | Base de segurança ASVS 5.0 nível 2, endurecimento HTTP, carrinho, docs técnicas | PR #4 |
 | 18/12 | Estoque (primeiro módulo hexagonal) com reserva no carrinho | PR #5 |
 | 30/12 | Frete por UF, pedidos e jobs com BullMQ | PR #6 |
-| 31/12 | Pagamentos: Pix, webhook, conciliação e reembolso | `feat/payments` |
+| 31/12 | Pagamentos: Pix, webhook, conciliação e reembolso | PR #8 |
+| 31/12 | Limite de login, IP real do cliente e fotos de produto | `feat/storefront-readiness` |
 
 ## Estrutura de pastas
 
@@ -36,7 +37,7 @@ src/
     health/                # GET /health (Postgres e Redis)
     auth/                  # contas, senhas, tokens, login, refresh, logout
     customers/             # perfil (/me), endereços, gestão de clientes pelo admin
-    catalog/               # categorias, produtos, variantes, vitrine e gestão
+    catalog/               # categorias, produtos, variantes, fotos, vitrine e gestão
     cart/                  # carrinho do cliente
     inventory/             # estoque (hexagonal): saldo, movimentos, reservas
     shipping/              # frete por UF
@@ -53,6 +54,7 @@ src/
     money/                 # Money (centavos inteiros)
   gateway-simulator/       # gateway de pagamento simulado: outro programa
   cli/create-admin.ts      # única forma de criar um admin
+  cli/setup-storage.ts     # prepara o bucket das fotos
   generated/prisma/        # cliente gerado pelo Prisma (fora do git)
 prisma/
   schema.prisma            # modelos de persistência
@@ -93,6 +95,9 @@ Versões do `package-lock.json` em 18/12/2026.
 | pg | 8.23.1 | Driver | Configurado com `connectionTimeoutMillis` 5 s, `statement_timeout` 10 s e `idle_in_transaction_session_timeout` 15 s. |
 | Redis | 8 (`redis:8-alpine`) | Rate limit (e futuramente cache e filas) | Contadores de janela fixa. |
 | ioredis | 5.11.1 | Cliente Redis | `commandTimeout` 1 s e `disconnectTimeout` 500 ms (o padrão de 2 s segurava o processo no shutdown). Manutenção do ioredis é *best-effort*; o README dele recomenda `node-redis` para projetos novos. |
+| sharp | 0.35.6 | Conversão das fotos | Refaz cada foto em WebP. Só os leitores de JPEG, PNG e WebP ficam ligados no processo. |
+| @aws-sdk/client-s3 | 3.1200 | Armazenamento das fotos | Serve para S3 e compatíveis. Checksum só quando exigido, e prazos definidos: o padrão espera sem limite. |
+| Versity Gateway | 1.12.0 (`versity/versitygw`) | Servidor S3 local e dos testes | Apache 2.0, sobre uma pasta comum. O MinIO teve o repositório arquivado. |
 
 ### Validação, segurança e config
 

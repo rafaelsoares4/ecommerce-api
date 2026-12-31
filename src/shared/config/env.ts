@@ -55,6 +55,20 @@ const variables = z.object({
     .string()
     .transform((list) => list.split(',').map((secret) => secret.trim()))
     .pipe(z.array(secretSchema).min(1).max(3)),
+  /** Armazenamento das fotos, compatível com S3. */
+  STORAGE_ENDPOINT: z.url({ protocol: /^https?$/ }),
+  STORAGE_REGION: z.string().min(1).default('us-east-1'),
+  STORAGE_BUCKET: z
+    .string()
+    .regex(/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/, 'use de 3 a 63 letras minúsculas, números e hífen')
+    .default('product-images'),
+  STORAGE_ACCESS_KEY_ID: z.string().min(1),
+  STORAGE_SECRET_ACCESS_KEY: z.string().min(16, 'use ao menos 16 caracteres'),
+  /** Endereço público do bucket, de onde o navegador lê as fotos: vira `<endereço>/<arquivo>`. */
+  IMAGES_PUBLIC_URL: z
+    .url({ protocol: /^https?$/ })
+    .regex(/^[^?#]+$/, 'use só o endereço, sem ? nem #')
+    .transform((url) => url.replace(/\/+$/, '')),
   // Segredo HMAC dos access tokens (HS256): aleatório, com ao menos 256 bits (OWASP).
   JWT_SECRET: z
     .string()
@@ -64,11 +78,24 @@ const variables = z.object({
     }),
 });
 
-/** Sem TLS, a chave do gateway iria em claro, e alguém no caminho poderia responder "pago". */
-export const envSchema = variables.refine(
-  (env) => env.NODE_ENV !== 'production' || env.PAYMENT_GATEWAY_URL.startsWith('https:'),
-  { path: ['PAYMENT_GATEWAY_URL'], error: 'em produção, use https' },
-);
+/**
+ * Sem TLS, a chave do gateway iria em claro, e alguém no caminho poderia responder "pago"; no
+ * armazenamento, poderia trocar as fotos.
+ */
+const HTTPS_IN_PRODUCTION = [
+  'PAYMENT_GATEWAY_URL',
+  'STORAGE_ENDPOINT',
+  'IMAGES_PUBLIC_URL',
+] as const;
+
+export const envSchema = variables.superRefine((env, ctx) => {
+  if (env.NODE_ENV !== 'production') return;
+  for (const name of HTTPS_IN_PRODUCTION) {
+    if (!env[name].startsWith('https:')) {
+      ctx.addIssue({ code: 'custom', path: [name], message: 'em produção, use https' });
+    }
+  }
+});
 
 export type Env = z.infer<typeof envSchema>;
 

@@ -17,6 +17,12 @@ O projeto ainda não tem deploy. O que já vale hoje está marcado como **agora*
 - [ ] Portas do `docker-compose.yml` só em `127.0.0.1`.
 - [ ] URL, usuário e senha só pelo `.env` validado (`env.ts`).
 
+## Armazenamento de fotos (agora)
+
+- [ ] Cliente S3 com prazo de conexão e de resposta, e `throwOnRequestTimeout: true` (sem ele, o prazo só gera um aviso).
+- [ ] Chamada ao armazenamento fora de transação do banco. Gravar: arquivo antes da linha. Apagar: linha antes do arquivo.
+- [ ] Em produção, `STORAGE_ENDPOINT` e `IMAGES_PUBLIC_URL` com https, e a chave da API limitada a esse bucket.
+
 ## Quando houver deploy
 
 **Imagem**

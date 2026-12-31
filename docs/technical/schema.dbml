@@ -99,6 +99,22 @@ Table variant_option_values {
   }
 }
 
+Table product_images {
+  id uuid [pk]
+  product_id uuid [not null, ref: > products.id, note: 'ON DELETE RESTRICT']
+  option_value_id uuid [ref: > option_values.id, note: 'ON DELETE RESTRICT; nulo: vale para o produto todo']
+  alt text [not null, note: 'CHECK: não vazio']
+  width int [not null, note: 'CHECK (width > 0)']
+  height int [not null, note: 'CHECK (height > 0)']
+  position int [not null, note: 'CHECK (position >= 0); a menor é a capa']
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (product_id, position)
+    option_value_id
+  }
+}
+
 // ---- auth -----------------------------------------------------------------------------------
 
 Enum "UserRole" {
@@ -393,6 +409,7 @@ TableGroup catalog {
   option_values
   product_variants
   variant_option_values
+  product_images
 }
 
 TableGroup auth {

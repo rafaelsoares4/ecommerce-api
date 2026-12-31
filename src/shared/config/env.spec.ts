@@ -7,6 +7,10 @@ const valid = {
   PAYMENT_GATEWAY_URL: 'http://localhost:3334',
   PAYMENT_GATEWAY_API_KEY: 'g'.repeat(32),
   PAYMENT_WEBHOOK_SECRETS: 'w'.repeat(32),
+  STORAGE_ENDPOINT: 'http://localhost:7070',
+  STORAGE_ACCESS_KEY_ID: 'chave',
+  STORAGE_SECRET_ACCESS_KEY: 's'.repeat(16),
+  IMAGES_PUBLIC_URL: 'http://localhost:7070/product-images',
 };
 
 describe('validateEnv', () => {
@@ -21,6 +25,8 @@ describe('validateEnv', () => {
       SHIPPING_FREE_ABOVE_CENTS: 29900,
       JOBS_ENABLED: true,
       TRUSTED_PROXIES: [],
+      STORAGE_REGION: 'us-east-1',
+      STORAGE_BUCKET: 'product-images',
       PAYMENT_WEBHOOK_SECRETS: ['w'.repeat(32)],
     });
   });
@@ -63,11 +69,31 @@ describe('validateEnv', () => {
     }
   });
 
-  it('em produção, só aceita gateway com https', () => {
-    const production = (url: string) => () =>
-      validateEnv({ ...valid, NODE_ENV: 'production', PAYMENT_GATEWAY_URL: url });
-    expect(production('https://gateway.exemplo')).not.toThrow();
-    expect(production('http://gateway.exemplo')).toThrow(/em produção, use https/);
+  it('em produção, o gateway, o armazenamento e as fotos só com https', () => {
+    const secure = {
+      ...valid,
+      NODE_ENV: 'production',
+      PAYMENT_GATEWAY_URL: 'https://gateway.exemplo',
+      STORAGE_ENDPOINT: 'https://s3.exemplo',
+      IMAGES_PUBLIC_URL: 'https://fotos.exemplo',
+    };
+    expect(() => validateEnv(secure)).not.toThrow();
+    for (const name of ['PAYMENT_GATEWAY_URL', 'STORAGE_ENDPOINT', 'IMAGES_PUBLIC_URL']) {
+      expect(() => validateEnv({ ...secure, [name]: 'http://inseguro.exemplo' })).toThrow(
+        new RegExp(`em produção, use https[\\s\\S]*${name}`),
+      );
+    }
+  });
+
+  it('endereço das fotos sem barra no fim, e recusa bucket e endereço malformados', () => {
+    const withUrl = (url: string) => validateEnv({ ...valid, IMAGES_PUBLIC_URL: url });
+    expect(withUrl('https://fotos.exemplo/loja//').IMAGES_PUBLIC_URL).toBe(
+      'https://fotos.exemplo/loja',
+    );
+    expect(() => withUrl('https://fotos.exemplo/?x=1')).toThrow(/IMAGES_PUBLIC_URL/);
+    for (const bucket of ['Fotos', 'a', '../fotos', '-fotos']) {
+      expect(() => validateEnv({ ...valid, STORAGE_BUCKET: bucket })).toThrow(/STORAGE_BUCKET/);
+    }
   });
 
   it('aceita IPs e faixas de proxy, e recusa valor inválido ou faixa ampla demais', () => {

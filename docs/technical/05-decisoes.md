@@ -126,3 +126,8 @@ Cada entrada: data, decisão, contexto, alternativas consideradas e consequênci
 - **Decisão**: uma cobrança Pix por pedido. Pedido pago e cancelado, ou dinheiro que chega tarde, é devolvido inteiro sem ação da equipe. Valor diferente do cobrado vai para análise.
 - **Alternativas**: reembolso com aprovação do admin; Pix e cartão juntos.
 - **Consequências**: cartão vai exigir mais de uma tentativa por pedido, e o `order_id` único passa a valer só para a cobrança ativa.
+
+### D29. Fotos num armazenamento compatível com S3, refeitas pela API (31/12)
+- **Decisão**: a API recebe o arquivo no corpo da requisição, refaz em WebP e grava num bucket de leitura pública. Em desenvolvimento e nos testes, o servidor é o Versity Gateway (Apache 2.0).
+- **Alternativas**: envio direto do navegador ao bucket com URL assinada (a API não veria o conteúdo antes de publicar); formulário `multipart` (mais uma dependência para um arquivo por vez); fotos no Postgres (cada foto da vitrine passaria pela API e pelo banco); MinIO (repositório arquivado em 2026); RustFS, SeaweedFS e Garage (mais do que o ambiente local precisa).
+- **Consequências**: trocar por S3, R2 ou outro serviço é trocar variáveis de ambiente, desde que ele aceite leitura pública por arquivo ou tenha uma CDN na frente. A conversão usa CPU da API; se o volume crescer, vira job. Um arquivo pode sobrar sem dono se a API cair entre gravar o arquivo e a linha: ocupa espaço, mas não aparece na loja.

@@ -10,6 +10,7 @@ import {
   type VariantStatus,
 } from './catalog-rules';
 import type {
+  ImageRecord,
   OptionRecord,
   Page,
   ProductRecord,
@@ -19,7 +20,21 @@ import type {
 
 type Db = PrismaService | Prisma.TransactionClient;
 
+const imageSelect = {
+  id: true,
+  alt: true,
+  width: true,
+  height: true,
+  optionValue: { select: { value: true, option: { select: { name: true } } } },
+} satisfies Prisma.ProductImageSelect;
+
+const imageOrder = [
+  { position: 'asc' },
+  { id: 'asc' },
+] satisfies Prisma.ProductImageOrderByWithRelationInput[];
+
 const detailInclude = {
+  images: { orderBy: imageOrder, select: imageSelect },
   category: { select: { id: true, name: true, slug: true } },
   options: {
     orderBy: { position: 'asc' },
@@ -31,6 +46,7 @@ const detailInclude = {
   },
 } satisfies Prisma.ProductInclude;
 
+type ImageRow = Prisma.ProductImageGetPayload<{ select: typeof imageSelect }>;
 type ProductRow = Prisma.ProductGetPayload<{ include: typeof detailInclude }>;
 
 export interface ListFilter {
@@ -83,13 +99,26 @@ export class ProductsQueries {
         status: true,
         category: { select: { name: true, slug: true } },
         variants: { where: { status: 'ACTIVE' }, select: { id: true, priceCents: true } },
+        // Sem a foto de uma cor que saiu de linha: a capa mostra algo que dá para comprar.
+        images: {
+          where: {
+            OR: [
+              { optionValueId: null },
+              { optionValue: { variants: { some: { variant: { status: 'ACTIVE' } } } } },
+            ],
+          },
+          orderBy: imageOrder,
+          take: 1,
+          select: imageSelect,
+        },
       },
     });
 
     const page = rows.slice(0, filter.limit);
     return {
-      items: page.map(({ variants, ...product }) => ({
+      items: page.map(({ variants, images, ...product }) => ({
         ...product,
+        cover: images.length ? toImage(images[0]) : null,
         priceFromCents:
           Money.min(variants.map((v) => Money.fromCents(v.priceCents)))?.cents ?? null,
         activeVariantIds: variants.map((v) => v.id),
@@ -250,6 +279,67 @@ export class ProductsQueries {
     await this.db.productVariant.update({ where: { id }, data: { status } });
   }
 
+  // ---- fotos ---------------------------------------------------------------------------------
+
+  findStatus(id: string): Promise<{ status: ProductStatus } | null> {
+    return this.db.product.findUnique({ where: { id }, select: { status: true } });
+  }
+
+  countImages(productId: string): Promise<number> {
+    return this.db.productImage.count({ where: { productId } });
+  }
+
+  findImage(id: string): Promise<{ productId: string } | null> {
+    return this.db.productImage.findUnique({ where: { id }, select: { productId: true } });
+  }
+
+  async listImageIds(productId: string): Promise<string[]> {
+    const rows = await this.db.productImage.findMany({
+      where: { productId },
+      select: { id: true },
+    });
+    return rows.map((row) => row.id);
+  }
+
+  /** Entra no fim da fila. Chamar com o produto travado, ou duas fotos pegam a mesma posição. */
+  async addImage(image: {
+    id: string;
+    productId: string;
+    optionValueId: string | null;
+    alt: string;
+    width: number;
+    height: number;
+  }): Promise<void> {
+    const { _max } = await this.db.productImage.aggregate({
+      where: { productId: image.productId },
+      _max: { position: true },
+    });
+    await this.db.productImage.create({
+      data: { ...image, position: (_max.position ?? -1) + 1 },
+    });
+  }
+
+  /** false: a foto não existe mais. */
+  async updateImage(
+    id: string,
+    data: { alt?: string; optionValueId?: string | null },
+  ): Promise<boolean> {
+    return (await this.db.productImage.updateMany({ where: { id }, data })).count > 0;
+  }
+
+  /** Grava as posições de uma vez, na ordem da lista. */
+  async setImageOrder(productId: string, imageIds: string[]): Promise<void> {
+    await this.db.$executeRaw`
+      UPDATE product_images AS image SET position = wanted.place - 1
+      FROM unnest(${imageIds}::uuid[]) WITH ORDINALITY AS wanted(id, place)
+      WHERE image.id = wanted.id AND image.product_id = ${productId}::uuid`;
+  }
+
+  /** false: outra requisição já apagou. */
+  async deleteImage(id: string): Promise<boolean> {
+    return (await this.db.productImage.deleteMany({ where: { id } })).count > 0;
+  }
+
   private async insertVariant(
     productId: string,
     options: Pick<OptionRecord, 'name' | 'values'>[],
@@ -286,6 +376,13 @@ export class ProductsRepository extends ProductsQueries {
   }
 }
 
+function toImage({ optionValue, ...image }: ImageRow): ImageRecord {
+  return {
+    ...image,
+    option: optionValue && { name: optionValue.option.name, value: optionValue.value },
+  };
+}
+
 function toRecord(row: ProductRow): ProductRecord {
   return {
     id: row.id,
@@ -308,6 +405,7 @@ function toRecord(row: ProductRow): ProductRecord {
         v.optionValues.map(({ optionValue }) => [optionValue.option.name, optionValue.value]),
       ),
     })),
+    images: row.images.map(toImage),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };

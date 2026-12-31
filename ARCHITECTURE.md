@@ -10,6 +10,7 @@ Monólito modular em NestJS. O sistema é um processo só, dividido em módulos 
 | Linguagem | TypeScript 5.9, `strict` |
 | Banco | PostgreSQL 17 via Prisma 7 (driver adapter `@prisma/adapter-pg`) |
 | Cache e filas | Redis 8 (`ioredis`; jobs com BullMQ 6) |
+| Fotos | `sharp` 0.35 (conversão) e armazenamento compatível com S3 (`@aws-sdk/client-s3`) |
 | Validação | Zod 4 (`nestjs-zod` nos DTOs e no pipe global; Zod puro no `.env`) |
 | Testes | Jest; e2e com Testcontainers e supertest |
 
@@ -18,7 +19,7 @@ Monólito modular em NestJS. O sistema é um processo só, dividido em módulos 
 ```
 src/
   modules/
-    catalog/      # categorias, produtos, variantes → camadas (regras puras em catalog-rules.ts)
+    catalog/      # categorias, produtos, variantes, fotos → camadas (regras puras em *-rules.ts)
     customers/    # perfil, endereços, gestão       → camadas
     auth/         # contas, senhas, sessões         → camadas
     cart/         # carrinho                        → camadas
@@ -30,7 +31,7 @@ src/
     health/       # GET /health
   gateway-simulator/  # gateway de pagamento de mentira: outro programa (dev e testes)
   shared/         # config, banco, Redis (e rate limit), auth (guards, JWT), erros, http
-  cli/            # scripts de operação (criar admin)
+  cli/            # scripts de operação (criar admin, preparar o armazenamento)
   generated/      # cliente do Prisma (gerado, fora do git)
 ```
 
@@ -106,6 +107,7 @@ O RBAC não cobre **autorização por recurso** (um cliente ver só os próprios
 - **Concorrência**: operações que dependem da contagem de variantes ativas (publicar, arquivar variante) travam a linha do produto (`SELECT … FOR UPDATE`) dentro da transação.
 - **Nada se apaga**: produtos e variantes são arquivados, porque pedidos apontam para eles.
 - **Erros**: regra violada → 422; slug, SKU ou combinação repetidos → 409 (pela constraint única do banco); entrada inválida → 400 com a lista de campos.
+- **Fotos**: até 10 por produto, com texto alternativo obrigatório (até 200 caracteres) e, se for o caso, o valor de opção que mostram. A primeira da ordem é a capa. A vitrine esconde a foto de um valor que nenhuma variante ativa usa. Produto arquivado não recebe foto nova.
 
 ## Carrinho
 
@@ -179,7 +181,8 @@ O RBAC não cobre **autorização por recurso** (um cliente ver só os próprios
 ## Segurança
 
 - **Alvo: OWASP ASVS 5.0 nível 2.** O checklist de revisão está em [docs/review/security.md](docs/review/security.md) e o de infraestrutura em [docs/review/infra.md](docs/review/infra.md); os resumos das fontes oficiais, em `docs/review/sources/`.
-- **Servidor HTTP** (`src/shared/http/http-server.ts`, usado pelo `main.ts` e pelo e2e): corpo até 64 KiB (413 acima), só JSON (415 para formulário, texto ou outro tipo; o Nest sobe com `bodyParser: false` e o parser de `text/plain` do Fastify é removido), `requestTimeout` de 30 s, `trustProxy` só para os endereços de `TRUSTED_PROXIES` (vazio por padrão), e toda resposta com `Cache-Control: no-store`, `nosniff` e os headers anti-frame. CORS desligado enquanto não houver front. HSTS e TLS ficam no proxy do deploy.
+- **Servidor HTTP** (`src/shared/http/http-server.ts`, usado pelo `main.ts` e pelo e2e): corpo até 64 KiB (413 acima), só JSON (415 para formulário, texto ou outro tipo; imagem, só nas rotas com `IMAGE_UPLOAD`; o Nest sobe com `bodyParser: false` e o parser de `text/plain` do Fastify é removido), `requestTimeout` de 120 s (conta o envio do corpo: uma foto de 10 MB passa numa conexão de 0,7 Mbps), `trustProxy` só para os endereços de `TRUSTED_PROXIES` (vazio por padrão), e toda resposta com `Cache-Control: no-store`, `nosniff` e os headers anti-frame. CORS desligado enquanto não houver front. HSTS e TLS ficam no proxy do deploy.
+- **Fotos de produto** (`catalog/images`): só `catalog:write` envia. O corpo chega ao controller como stream e só é lido depois dos guards, com limite de 10 MB. Numa recusa antes do fim do envio, o resto é descartado se o tamanho declarado cabe no limite (fechar a conexão esconderia o 401 do cliente); acima dele, a conexão fecha. O arquivo é reconhecido pelo conteúdo (JPEG, PNG ou WebP; os outros leitores do `sharp` ficam desligados), limitado a 40 megapixels e refeito em WebP: o original nunca é guardado, e os metadados saem. O nome é nosso. No bucket, o público só lê arquivo por arquivo, e só na pasta `products/`; listar e gravar exigem a chave. Nenhuma chamada ao armazenamento acontece dentro de uma transação do banco.
 - **Banco**: `statement_timeout` de 10 s e `idle_in_transaction_session_timeout` de 15 s em cada conexão.
 - **Pendências antes do primeiro deploy**: log estruturado com os eventos de segurança (login, 403, tentativas de passar de limite; ASVS 16.3), roles separadas no Postgres (migração × aplicação), ACL, TLS, `maxmemory-policy noeviction` e persistência no Redis (exigências do BullMQ), e a imagem Docker conforme o infra.md.
 

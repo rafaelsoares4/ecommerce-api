@@ -14,6 +14,15 @@ export interface VariantRecord {
   selection: Record<string, string>;
 }
 
+export interface ImageRecord {
+  id: string;
+  alt: string;
+  width: number;
+  height: number;
+  /** Valor de opção que a foto mostra; null quando vale para o produto todo. */
+  option: { name: string; value: string } | null;
+}
+
 export interface ProductRecord {
   id: string;
   name: string;
@@ -24,6 +33,8 @@ export interface ProductRecord {
   /** Na ordem de exibição. */
   options: OptionRecord[];
   variants: VariantRecord[];
+  /** Na ordem de exibição. */
+  images: ImageRecord[];
   createdAt: Date;
   updatedAt: Date;
 }
@@ -36,6 +47,8 @@ export interface ProductSummary {
   category: { name: string; slug: string };
   /** Menor preço entre as variantes ativas; null se não houver nenhuma. */
   priceFromCents: number | null;
+  /** A primeira foto que vale para o que está à venda; null se não houver. */
+  cover: ImageRecord | null;
 }
 
 /** Resumo com os ids das variantes ativas, para a vitrine consultar o estoque. */
