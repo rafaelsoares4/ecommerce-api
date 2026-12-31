@@ -60,7 +60,11 @@ test/
 docs/
   review/                  # base de conhecimento do Rev (guias + resumos de docs oficiais)
   technical/               # esta documentação
-.claude/agents/rev.md      # o agente revisor
+  agents/                  # agentes que apoiam o projeto: uso e material de estudo
+  product/                 # decisões de produto que a Iris lê
+agents/                    # a Iris no terminal: pacote separado, fora da API
+.claude/agents/            # papéis do Rev e da Iris
+.claude/skills/iris-*/     # métodos da Iris
 .github/workflows/ci.yml   # CI
 ```
 

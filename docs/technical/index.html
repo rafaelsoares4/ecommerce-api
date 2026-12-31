@@ -74,8 +74,6 @@ th{font-weight:700;border-bottom:2px solid var(--ink)}
 .filters button:focus-visible{outline:3px solid var(--em);outline-offset:2px}
 .bars div{display:grid;grid-template-columns:150px minmax(0,1fr) 44px;gap:10px;align-items:center;margin:8px 0;font-size:15px}
 .bars i{display:block;height:18px;background:var(--em);border-radius:3px}
-.team{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
-.team .card h3{font-size:24px}
 footer{font-size:14px;color:var(--soft)}
 .er{background:var(--bg);border:1px solid var(--line);border-radius:6px;overflow-x:auto}
 .er svg{display:block;min-width:900px;width:100%;height:auto}
@@ -94,7 +92,7 @@ pre.dbml{background:var(--panel);border:1px solid var(--line);border-radius:6px;
 <body>
 
 <nav class="top scroll" aria-label="Seções">
-<a href="#inicio">Início</a><a href="#stack">Stack</a><a href="#arquitetura">Arquitetura</a><a href="#modulos">Módulos</a><a href="#dados">Dados</a><a href="#banco">Banco</a><a href="#qualidade">Qualidade</a><a href="#seguranca">Segurança</a><a href="#decisoes">Decisões</a><a href="#agentes">Agentes</a>
+<a href="#inicio">Início</a><a href="#stack">Stack</a><a href="#arquitetura">Arquitetura</a><a href="#modulos">Módulos</a><a href="#dados">Dados</a><a href="#banco">Banco</a><a href="#qualidade">Qualidade</a><a href="#seguranca">Segurança</a><a href="#decisoes">Decisões</a>
 </nav>
 
 <header class="hero" id="inicio">
@@ -148,7 +146,7 @@ pre.dbml{background:var(--panel);border:1px solid var(--line);border-radius:6px;
 <div class="paths">
 <div><h3>Novo no projeto</h3><ol><li><a href="#stack">Stack</a> e como rodar (README)</li><li><a href="#arquitetura">Arquitetura</a>: o ciclo da requisição</li><li><a href="#modulos">Módulos</a> e <a href="#dados">dados</a></li></ol></div>
 <div><h3>Revisando um PR</h3><ol><li><a href="#qualidade">Testes e CI</a></li><li><a href="#seguranca">Segurança</a> e pendências</li><li><a href="#decisoes">Decisões</a> que o PR toca</li></ol></div>
-<div><h3>Voltando daqui a meses</h3><ol><li><a href="#decisoes">Decisões</a>, das mais recentes</li><li>Pendências em <a href="#seguranca">segurança</a></li><li><a href="#agentes">Agentes</a> e o próximo passo</li></ol></div>
+<div><h3>Voltando daqui a meses</h3><ol><li><a href="#decisoes">Decisões</a>, das mais recentes</li><li>Pendências em <a href="#seguranca">segurança</a></li><li><a href="#modulos">Módulos</a> que já existem</li></ol></div>
 </div>
 </div>
 </section>
@@ -679,20 +677,9 @@ TableGroup orders {
 </div>
 </section>
 
-<section class="band conband" id="agentes">
-<div class="in">
-<h2>Agentes: uma equipe que assessora, quem decide é a liderança</h2>
-<div class="team">
-<div class="card"><h3>Rev</h3><span class="v">Saúde do código</span><p>Revisa cada mudança antes do commit contra o ARCHITECTURE.md e os guias de <code>docs/review/</code>. Roda as verificações e devolve P1, P2 e P3 com veredito. Não edita código.</p><small>.claude/agents/rev.md · ativo</small></div>
-<div class="card"><h3>Iris</h3><span class="v">Olhar de produto</span><p>Fonte de ideias de features, pequenas adições e regras de negócio. Propõe com riscos de valor, usabilidade, viabilidade e negócio, appetite, RICE e critérios de aceite.</p><small>Próxima a construir, com o estoque pronto</small></div>
-<div class="card"><h3>Próximo</h3><span class="v">Agent SDK + Langfuse</span><p>Rodar os agentes por script e no CI, com traces e avaliações no Langfuse, sem depender do app desktop. Lições viram propostas revisadas e versionadas no git.</p><small>Em estudo</small></div>
-</div>
-</div>
-</section>
-
 <footer class="band">
 <div class="in">
-<p>Fonte: <code>docs/technical/</code> (01 a 05, agentes em 04), ARCHITECTURE.md e <code>docs/review/</code>. Se esta página e o ARCHITECTURE.md discordarem, vale o ARCHITECTURE.md.</p>
+<p>Fonte: <code>docs/technical/</code> (01 a 05), ARCHITECTURE.md e <code>docs/review/</code>. Se esta página e o ARCHITECTURE.md discordarem, vale o ARCHITECTURE.md.</p>
 </div>
 </footer>
 

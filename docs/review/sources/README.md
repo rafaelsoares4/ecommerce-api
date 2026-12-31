@@ -21,6 +21,7 @@ O Rev decide com base nestas fontes, nesta ordem. Quando duas fontes discordam, 
 | [infra.md](infra.md) | Node 24, Fastify 5.12, PostgreSQL 17, Redis 8, Docker | nodejs.org, fastify.dev, postgresql.org/docs/17, redis.io, cheatsheetseries.owasp.org |
 | [github-actions-npm.md](github-actions-npm.md) | GitHub Actions (ubuntu-latest), npm 11.19 | docs.github.com, docs.npmjs.com |
 | [auth-libs.md](auth-libs.md) | @nestjs/jwt 11.0, jsonwebtoken 9.0, @node-rs/argon2 2.2 | github.com/nestjs/jwt, github.com/auth0/node-jsonwebtoken, github.com/napi-rs/node-rs |
+| [claude-agent-sdk.md](claude-agent-sdk.md) | Claude Agent SDK 0.3.358, @langfuse/otel 6.3 (só em `agents/`) | code.claude.com/docs/en/agent-sdk, langfuse.com |
 | [testing.md](testing.md) | Jest 30, Testcontainers 12 | jestjs.io, node.testcontainers.org, docs.nestjs.com |
 
 Os resumos estão escritos com palavras nossas. Não são cópia das documentações, e cada um traz o link para a página original.

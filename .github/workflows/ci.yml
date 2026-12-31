@@ -37,6 +37,28 @@ jobs:
       - run: npx prettier --check "{src,test}/**/*.ts"
       - run: npm test
 
+  agents:
+    name: Agentes
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: agents
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: agents/package-lock.json
+      - run: npm ci --no-audit --no-fund --loglevel=verbose
+        timeout-minutes: 4
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run format:check
+      # Só os testes do pacote: os casos de avaliação chamam o modelo e não rodam aqui.
+      - run: npm test
+
   e2e:
     name: e2e (Postgres e Redis reais via Testcontainers)
     runs-on: ubuntu-latest
