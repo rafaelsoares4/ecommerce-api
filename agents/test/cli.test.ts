@@ -61,7 +61,7 @@ test('sem argumento mostra a ajuda; eval sem caso só lista', () => {
 
 test('os comandos do Rev: ajuda, lista, placar e recusas', () => {
   assert.match(rev().stdout, /eval/);
-  assert.equal(rev('eval').stdout.trim().split('\n').length, 13);
+  assert.equal(rev('eval').stdout.trim().split('\n').length, 19);
   assert.match(rev('scoreboard').stdout, /Modelo: falso · versão do papel: [0-9a-f]{8}/);
   for (const [args, message] of [
     [['all'], /Comando desconhecido/],

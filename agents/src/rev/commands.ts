@@ -96,6 +96,6 @@ function describe(run: RevRun, defect = 'mudança limpa'): string {
   const points = run.review.points.map(
     (point) => `  - ${point.priority} ${point.file}:${point.line} ${point.title}`,
   );
-  const title = `\n# ${run.case}: ${verdict}, ${run.falseAlarms} alarmes falsos`;
+  const title = `\n# ${run.case}: ${verdict}, ${run.falseAlarms} alarmes falsos, ${run.toCheck} a conferir`;
   return clean([title, `Esperado: ${defect}`, ...points].join('\n'));
 }
