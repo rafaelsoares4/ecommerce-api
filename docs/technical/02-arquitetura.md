@@ -22,6 +22,19 @@ flowchart LR
   Customers --> DB
   Catalog --> DB
   Cart --> DB
+  Inventory[inventory] -->|exporta StockReservations| Cart
+  Inventory -->|exporta StockLevels| Catalog
+  Cart -->|exporta CartService| Orders[orders]
+  Customers -->|exporta AddressesService| Orders
+  Shipping[shipping] -->|exporta ShippingService| Orders
+  Inventory --> Orders
+  Orders -->|exporta OrderLifecycle| Jobs[jobs]
+  Inventory --> Jobs
+  Inventory --> DB
+  Shipping --> DB
+  Orders --> DB
+  Cart --> Redis
+  Orders --> Redis
 ```
 
 - **Dono das tabelas.** Cada tabela tem um módulo dono, o único que grava nela. Outro módulo pode **ler** (o carrinho lê `customer_profiles` para saber se a conta é de cliente; customers lê `users` para mostrar o email), mas muda dados só pelo service exportado do dono. Exceção registrada: o cadastro cria `users` e `customer_profiles` numa escrita aninhada do auth, para ser atômico.
@@ -31,8 +44,8 @@ flowchart LR
 
 | Padrão | Quando | Módulos | Estrutura |
 |---|---|---|---|
-| Camadas | Cadastros e regras simples | catalog, customers, auth, cart | `controller` (HTTP) → `service` (regras e orquestração) → `repository` (Prisma); regras puras em `*-rules.ts`, testadas sem banco; `views` para o formato da resposta |
-| Hexagonal | Regra de negócio rica | inventory; orders e payments (futuros) | `domain/` (TypeScript puro), `application/` (casos de uso e portas), `infra/` (adaptadores) |
+| Camadas | Cadastros e regras simples | catalog, customers, auth, cart, shipping | `controller` (HTTP) → `service` (regras e orquestração) → `repository` (Prisma); regras puras em `*-rules.ts`, testadas sem banco; `views` para o formato da resposta |
+| Hexagonal | Regra de negócio rica | inventory, orders; payments (futuro) | `domain/` (TypeScript puro), `application/` (casos de uso e portas), `infra/` (adaptadores) |
 
 Um módulo escolhe um padrão e segue o modelo inteiro.
 
@@ -134,7 +147,8 @@ Os services lançam erros de aplicação, sem depender do Nest. O `ApplicationEr
 ## Redis
 
 - Cliente único global (`REDIS`), com `commandTimeout` 1 s e `disconnectTimeout` 500 ms; no shutdown usa `quit()` se conectado e `disconnect()` se não.
-- `RateLimiter`: janela fixa por chave `ratelimit:<nome>:<id>` (INCR + EXPIRE NX + TTL numa transação `MULTI`). **Falha fechado**: Redis fora do ar vira erro, não libera tentativas.
+- `RateLimiter`: janela fixa por chave `ratelimit:<nome>:<id>` (INCR + EXPIRE NX + TTL numa transação `MULTI`). **Falha fechado**: Redis fora do ar vira erro, não libera tentativas. O checkout tem 20 tentativas por hora por cliente.
+- BullMQ (`modules/jobs`): conexão própria, sem `commandTimeout` e com `maxRetriesPerRequest: null`, fechada pelo módulo. O agendamento é refeito a cada conexão pronta.
 - Limites em uso: login (20 por IP e 5 por email em 15 min), cadastro (10 por IP por hora), troca de CPF (5 por hora por cliente).
 
 ## Servidor HTTP

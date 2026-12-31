@@ -1,6 +1,6 @@
 # Redis 8 com ioredis 5
 
-Cliente único em `src/shared/cache` (provider com listener de `error`, `quit` quando pronto e `disconnect` quando não). BullMQ entra quando houver jobs.
+Cliente único em `src/shared/cache` (provider com listener de `error`, `quit` quando pronto e `disconnect` quando não). O BullMQ (`src/modules/jobs`) usa conexão própria.
 
 ## Uso
 
@@ -25,3 +25,15 @@ Detalhes e fontes: [sources/redis-ioredis.md](sources/redis-ioredis.md).
 - [ ] Redis fora do ar não derruba rota que só usa cache: cair para o banco e logar. Rate limit e locks de segurança, ao contrário, **falham fechado** (recusam) e isso é decisão escrita.
 - [ ] Comandos com timeout (`commandTimeout`) para não pendurar a requisição.
 - [ ] Testes de integração usam o Redis do Testcontainers; existe o `stopRedis()` no harness para testar a queda.
+
+## Jobs (BullMQ 6)
+
+Detalhes e fontes: [sources/bullmq.md](sources/bullmq.md).
+
+- [ ] O job só chama um caso de uso exportado; regra de negócio em `modules/jobs` é P2.
+- [ ] O caso de uso é idempotente e confere o estado com a linha travada: o mesmo job pode rodar duas vezes. Efeito repetido em dinheiro ou estoque é **P1**.
+- [ ] O que não pode se perder está no Postgres; a fila só agenda. Dado que só existe no job é P1.
+- [ ] Agendamento com `upsertJobScheduler` e id fixo, refeito no evento `ready` (Redis que volta vazio perde o agendamento); `removeOnComplete` e `removeOnFail` definidos.
+- [ ] Conexão com `maxRetriesPerRequest: null` e sem `commandTimeout`; `error` ouvido em Queue e Worker, e `failed` no log.
+- [ ] No desligamento, worker antes da fila e do banco, e fechamento forçado com o Redis fora do ar.
+- [ ] e2e com `startTestApp({ jobs: true })` só na suíte de jobs.

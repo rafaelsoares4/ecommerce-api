@@ -28,7 +28,7 @@ export class AddressesService {
       if (isDefault) await tx.clearDefault(userId);
       return tx.create(userId, { ...input, isDefault });
     });
-    return this.mustFind(userId, id);
+    return this.get(userId, id);
   }
 
   async update(userId: string, id: string, input: Partial<AddressInput>) {
@@ -38,7 +38,7 @@ export class AddressesService {
       if (input.isDefault === true) await tx.clearDefault(userId);
       await tx.update(userId, id, input);
     });
-    return this.mustFind(userId, id);
+    return this.get(userId, id);
   }
 
   /** Apagar o endereço padrão deixa o cliente sem padrão até marcar outro. */
@@ -55,7 +55,8 @@ export class AddressesService {
     }
   }
 
-  private async mustFind(userId: string, id: string) {
+  /** Endereço do próprio cliente; o de outro responde 404. */
+  async get(userId: string, id: string) {
     const address = await this.addresses.find(userId, id);
     if (!address) throw new NotFoundError('Endereço não encontrado');
     return address;

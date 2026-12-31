@@ -71,15 +71,7 @@ export interface InventoryRepository {
   reserved(variantId: string, now: Date): Promise<number>;
 }
 
-/** Transação que pode atravessar módulos (ver shared/database/transactions.ts). */
-export interface UnitOfWork {
-  run<T>(work: () => Promise<T>): Promise<T>;
-}
-
-export interface Clock {
-  now(): Date;
-}
+export { CLOCK, UNIT_OF_WORK } from '../../../shared/application/ports';
+export type { Clock, UnitOfWork } from '../../../shared/application/ports';
 
 export const INVENTORY_REPOSITORY = Symbol('InventoryRepository');
-export const UNIT_OF_WORK = Symbol('UnitOfWork');
-export const CLOCK = Symbol('Clock');

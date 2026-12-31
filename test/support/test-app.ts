@@ -22,13 +22,15 @@ export interface TestApp {
 }
 
 /** Sobe Postgres e Redis reais, aplica as migrações e inicia a aplicação inteira. */
-export async function startTestApp(): Promise<TestApp> {
+export async function startTestApp(options: { jobs?: boolean } = {}): Promise<TestApp> {
   const [postgres, redis] = await Promise.all([
     new PostgreSqlContainer('postgres:17-alpine').start(),
     new RedisContainer('redis:8-alpine').start(),
   ]);
   process.env.DATABASE_URL = postgres.getConnectionUri();
   process.env.REDIS_URL = redis.getConnectionUrl();
+  // Desligados por padrão: o agendador cancelaria pedidos vencidos no meio de um teste.
+  process.env.JOBS_ENABLED = String(options.jobs ?? false);
   process.env.JWT_SECRET = 'e2e-jwt-secret-'.padEnd(64, 'x');
 
   execFileSync('npx', ['prisma', 'migrate', 'deploy'], { env: process.env, stdio: 'pipe' });

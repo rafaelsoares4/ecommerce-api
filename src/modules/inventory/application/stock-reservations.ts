@@ -4,7 +4,9 @@ import {
   InsufficientStockError,
   StockLevel,
   holdStart,
+  inLockOrder,
   reservationExpiry,
+  type StockItem,
 } from '../domain/stock';
 import {
   CLOCK,
@@ -58,6 +60,26 @@ export class StockReservations {
     });
   }
 
+  /**
+   * O pedido assume as unidades do carrinho até `expiresAt`. Se a reserva do carrinho venceu,
+   * vale o que estiver livre agora. Mais estrito que o `hold`: tem de caber no físico, porque
+   * daqui sai uma venda. Falhou um item, a transação desfaz todos.
+   */
+  transfer(from: string, to: string, items: readonly StockItem[], expiresAt: Date): Promise<void> {
+    return this.uow.run(async () => {
+      const now = this.clock.now();
+      for (const { variantId, quantity } of inLockOrder(items)) {
+        const onHand = await this.repo.lockLevel(variantId);
+        if (onHand === null) throw new InsufficientStockError();
+        const others = await this.repo.reservedByOthers(variantId, from, now);
+        new StockLevel(onHand, others, 0).assertCanHold(quantity);
+        await this.repo.upsertReservation(to, { variantId, quantity, heldSince: now, expiresAt });
+      }
+      // Um UPDATE só, e só nas reservas no prazo: não disputa linhas com a limpeza.
+      await this.repo.endReservationsOf(from, now);
+    });
+  }
+
   /** Solta as unidades na hora; a linha fica até a limpeza, para o teto valer. */
   release(holder: string, variantId: string): Promise<void> {
     return this.uow.run(() => this.repo.endReservation(holder, variantId, this.clock.now()));
@@ -75,7 +97,7 @@ export class StockReservations {
   /**
    * Apaga as reservas que acabaram há mais de 30 min (a espera do teto). Acabada já não conta
    * no disponível; isto só limpa a tabela.
-   * O agendamento (job) entra junto com o módulo de pedidos.
+   * Roda no job de manutenção (modules/jobs).
    */
   releaseExpired(): Promise<number> {
     return this.repo.deleteReservationsEndedBefore(

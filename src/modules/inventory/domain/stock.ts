@@ -31,7 +31,24 @@ export const MAX_MOVEMENT_QUANTITY = 100_000;
 /** O cliente vê só a situação, nunca a quantidade (não expõe o estoque). */
 export type StockStatus = 'IN_STOCK' | 'LOW_STOCK' | 'OUT_OF_STOCK';
 
-export type MovementType = 'RECEIPT' | 'ADJUSTMENT';
+/** Movimentos que o admin lança. */
+export type ManualMovementType = 'RECEIPT' | 'ADJUSTMENT';
+/** SALE: baixa de pedido pago. RETURN: volta de pedido pago e cancelado antes do envio. */
+export type MovementType = ManualMovementType | 'SALE' | 'RETURN';
+
+/** Unidades de uma variante num pedido. */
+export interface StockItem {
+  variantId: string;
+  quantity: number;
+}
+
+/**
+ * Ordem única para travar os saldos de várias variantes: dois pedidos com os mesmos itens em
+ * ordens diferentes não se travam em ciclo.
+ */
+export function inLockOrder<T extends StockItem>(items: readonly T[]): T[] {
+  return [...items].sort((a, b) => (a.variantId < b.variantId ? -1 : 1));
+}
 
 export class InsufficientStockError extends DomainError {
   constructor() {
@@ -44,9 +61,13 @@ export function stockStatus(available: number): StockStatus {
   return available <= LOW_STOCK_THRESHOLD ? 'LOW_STOCK' : 'IN_STOCK';
 }
 
-/** Dono de uma reserva. Hoje só o carrinho; o pedido vai usar `order:<id>`. */
+/** Donos de reserva: o carrinho do cliente e, depois do checkout, o pedido. */
 export function cartHolder(userId: string): string {
   return `cart:${userId}`;
+}
+
+export function orderHolder(orderId: string): string {
+  return `order:${orderId}`;
 }
 
 /**
@@ -76,7 +97,7 @@ export class StockLevel {
 }
 
 /** Variação de saldo de um movimento. Entrada só soma; ajuste soma ou subtrai, nunca zero. */
-export function movementDelta(type: MovementType, quantity: number): number {
+export function movementDelta(type: ManualMovementType, quantity: number): number {
   if (!Number.isInteger(quantity) || quantity === 0) {
     throw new DomainError('A quantidade do movimento deve ser um inteiro diferente de zero');
   }

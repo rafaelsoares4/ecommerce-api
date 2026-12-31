@@ -36,6 +36,10 @@ curl http://localhost:3333/health
 | `GET/PATCH /me` | login | Conta e perfil (nome, telefone, CPF) |
 | `GET/POST /me/addresses`, `PATCH/DELETE /me/addresses/:id` | login | Endereços do cliente (até 10, um padrão) |
 | `GET/DELETE /me/cart`, `PUT/DELETE /me/cart/items/:variantId` | login | Carrinho do cliente (até 50 itens, 1–10 unidades cada; preço e total do servidor; reserva o estoque por 30 min, até 2 h seguidas; até 100 alterações a cada 10 min) |
+| `GET /me/checkout?addressId=` | login | Prévia do pedido: itens, frete e total |
+| `POST /me/orders` | login | Fecha o pedido com o total visto na prévia; exige `Idempotency-Key`; 30 min para pagar |
+| `GET /me/orders?cursor=&limit=`, `GET /me/orders/:id` | login | Pedidos do cliente |
+| `POST /me/orders/:id/cancel` | login | Cancela até o envio |
 | `GET /admin/customers?cursor=&limit=`, `GET /admin/customers/:id` | `customers:read` | Clientes (a lista sem CPF e telefone) |
 | `PATCH /admin/customers/:id/status` | `customers:read` + `customers:write` | Ativa ou desativa (desativar encerra as sessões) |
 | `GET /categories` | público | Árvore de categorias |
@@ -48,6 +52,10 @@ curl http://localhost:3333/health
 | `PATCH /admin/variants/:id`, `POST /admin/variants/:id/{archive,restore}` | `catalog:write` | Preço e status da variante |
 | `GET /admin/inventory/:variantId` | `inventory:read` | Saldo, reservado, disponível e últimos movimentos da variante |
 | `POST /admin/inventory/:variantId/movements` | `inventory:read` + `inventory:write` | Entrada ou ajuste de estoque, com motivo |
+| `GET /admin/shipping/rates` | `shipping:read` | Frete por UF, valor padrão e mínimo para frete grátis |
+| `PUT/DELETE /admin/shipping/rates/:state` | `shipping:read` + `shipping:write` | Define ou tira o valor de uma UF |
+| `GET /admin/orders?status=&cursor=&limit=`, `GET /admin/orders/:id` | `orders:read` | Pedidos (a lista sem endereço) |
+| `POST /admin/orders/:id/{ship,deliver,cancel}` | `orders:read` + `orders:write` | Envio, entrega e cancelamento |
 
 As rotas com login ou permissão exigem `Authorization: Bearer <accessToken>`. O papel admin tem todas as permissões; o cliente, só as rotas de login (ver [ARCHITECTURE.md](ARCHITECTURE.md#autorização-rbac-por-permissões)).
 

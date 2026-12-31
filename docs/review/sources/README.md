@@ -16,6 +16,7 @@ O Rev decide com base nestas fontes, nesta ordem. Quando duas fontes discordam, 
 | [postgres.md](postgres.md) | PostgreSQL 17 | postgresql.org/docs/17 |
 | [zod-typescript.md](zod-typescript.md) | Zod 4.6, TypeScript 5.9 | zod.dev, typescriptlang.org, typescript-eslint.io |
 | [redis-ioredis.md](redis-ioredis.md) | Redis 8, ioredis 5.11 | github.com/redis/ioredis |
+| [bullmq.md](bullmq.md) | BullMQ 6.9 | docs.bullmq.io |
 | [security-owasp.md](security-owasp.md) | OWASP ASVS 5.0.0, API Top 10 2023, cheat sheets | github.com/OWASP/ASVS, owasp.org, cheatsheetseries.owasp.org |
 | [infra.md](infra.md) | Node 24, Fastify 5.12, PostgreSQL 17, Redis 8, Docker | nodejs.org, fastify.dev, postgresql.org/docs/17, redis.io, cheatsheetseries.owasp.org |
 | [github-actions-npm.md](github-actions-npm.md) | GitHub Actions (ubuntu-latest), npm 11.19 | docs.github.com, docs.npmjs.com |
@@ -35,7 +36,7 @@ Os resumos estão escritos com palavras nossas. Não são cópia das documentaç
 
 ## Como atualizar
 
-Quando uma dependência mudar de versão major ou minor, ou uma stack nova entrar no projeto (BullMQ, gateway de pagamento):
+Quando uma dependência mudar de versão major ou minor, ou uma stack nova entrar no projeto (ex.: gateway de pagamento):
 
 1. Releia as páginas oficiais da versão nova.
 2. Atualize o resumo desta pasta, com a nova data de leitura.
