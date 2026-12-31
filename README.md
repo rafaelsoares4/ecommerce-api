@@ -1,6 +1,6 @@
 # ecommerce-api
 
-API de e-commerce em TypeScript: monólito modular com NestJS, Fastify, Prisma, PostgreSQL e Redis. As decisões e convenções estão em [ARCHITECTURE.md](ARCHITECTURE.md); a documentação técnica detalhada (stack, módulos, dados, testes e registro de decisões), em [docs/technical/](docs/technical/README.md).
+API de e-commerce em TypeScript: monólito modular com NestJS, Fastify, Prisma, PostgreSQL e Redis. As decisões e convenções estão em [ARCHITECTURE.md](ARCHITECTURE.md); a documentação técnica detalhada (stack, módulos, dados, testes e registro de decisões), em [docs/technical/](docs/technical/README.md). Os agentes que apoiam o projeto têm documentação e material de estudo separados, em [docs/agents/](docs/agents/README.md).
 
 ## Requisitos
 
@@ -85,7 +85,7 @@ Cada PR e cada push na `main` rodam o `.github/workflows/ci.yml`: typecheck, lin
 | `npm run test:e2e` | Testes e2e com Postgres e Redis reais (Testcontainers, precisa do Docker) |
 | `npm run db:up` / `npm run db:down` | Sobe e derruba o Postgres e o Redis do `docker-compose.yml` |
 | `npm run prisma:migrate` | Cria e aplica uma migração a partir do `prisma/schema.prisma` |
-| `npm run iris -- "pergunta"` | Pergunta à Iris, a conselheira de produto (antes, `npm --prefix agents ci`; ver [agentes](docs/technical/06-agentes.md)) |
+| `npm run iris -- "pergunta"` | Pergunta à Iris, a conselheira de produto (antes, `npm --prefix agents ci`; ver [agentes](docs/agents/README.md)) |
 | `npm run admin:create` | Cria um admin com `ADMIN_EMAIL` e `ADMIN_PASSWORD` do ambiente |
 
 ### Testcontainers com Colima

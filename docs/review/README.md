@@ -15,7 +15,7 @@ Base de conhecimento do **Rev**, o agente revisor (`.claude/agents/rev.md`). Tam
 | [security.md](security.md) | Rotas, auth, tokens, segredos, entrada de usuário, regras de negócio, dados pessoais. Alvo: ASVS 5.0 nível 2. |
 | [infra.md](infra.md) | Opções do servidor HTTP, conexão com banco e Redis, `docker-compose.yml`, Dockerfile e deploy. |
 | [ci.md](ci.md) | Workflows, `package.json` (scripts, engines, overrides), `.nvmrc`, ruleset da main. |
-| [agents.md](agents.md) | `agents/`, `.claude/agents/`, `.claude/skills/`, `docs/product/`. |
+| [agents.md](agents.md) | `agents/`, `.claude/agents/`, `.claude/skills/`, `docs/product/`, `docs/agents/`. |
 | [testing.md](testing.md) | Sempre: toda feature tem teste, todo bug importante tem regressão. |
 
 ## Fontes de verdade

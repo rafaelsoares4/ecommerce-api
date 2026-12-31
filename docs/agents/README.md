@@ -1,6 +1,14 @@
 # Agentes
 
-O usuário lidera e decide; os agentes assessoram.
+O usuário lidera e decide; os agentes assessoram. Eles não fazem parte da API, que é descrita em [docs/technical/](../technical/README.md).
+
+| Documento | Conteúdo |
+|---|---|
+| Este arquivo | Como usar, limites, aprendizado, avaliação, tecnologias e a decisão de desenho. |
+| [estudo.md](estudo.md) | Material de estudo: como os agentes funcionam, playlists, segurança, o que melhorar e exercícios. |
+| [Checklist do Rev para agentes](../review/agents.md) | O que conferir quando o código de um agente muda. |
+
+## Quem são
 
 | Agente | Papel | Onde roda |
 |---|---|---|
@@ -26,6 +34,24 @@ npm run iris -- decidir <execução>#1 recusada "pouco aprendizado novo"
 - **Resposta em formato fixo** (`agents/src/schema.ts`): problema, evidência, proposta, regras, menor versão, esforço, riscos, métrica e suposições.
 - **Evidência conferida**: depois da resposta, o código verifica se cada arquivo e linha citados existem e avisa quando não. Se o trecho sustenta a afirmação, só quem lê pode dizer.
 
+## Por que um agente com skills
+
+Decisão do usuário, de 30/12/2026. As decisões da API ficam em [05-decisoes.md](../technical/05-decisoes.md).
+
+- **Decisão**: um agente só, com papel curto, três skills no repositório, só leitura e resposta em formato fixo, rodando pelo Claude Agent SDK num pacote separado (`agents/`).
+- **Alternativas**: fine-tuning (nenhum Claude atual encontrado com essa opção; exigiria hospedar um modelo aberto, e o que ela precisa saber muda toda semana); vários subagentes (mais custo e perda de detalhe); OpenBot como base (acesso total por padrão, licença não comercial).
+- **Consequências**: melhorar a Iris é editar texto versionado e rodar os casos de novo; quem decide e dá nota é o usuário.
+
+## Tecnologias
+
+Versões do `agents/package-lock.json` em 30/12/2026.
+
+| Tecnologia | Versão | Papel |
+|---|---|---|
+| Claude Agent SDK | 0.3.358 | Roda a Iris no terminal, só com leitura |
+| @langfuse/otel + OpenTelemetry (`sdk-node`) | 6.3.0 / 0.223.3 | Traces da Iris, desligados sem as variáveis |
+| Zod | 4.6.7 | Formato da resposta, decisões e casos |
+
 ## O que ela não consegue fazer
 
 Só existem as ferramentas `Read`, `Glob`, `Grep` e `Skill`. Duas barreiras, testadas com segredos falsos:
@@ -39,7 +65,7 @@ O processo dela recebe só as variáveis de que precisa: os segredos da API e do
 
 ## Como ela aprende
 
-Nenhum modelo é treinado (ver D26). Ela melhora por arquivos versionados, sempre com a mão do usuário:
+Nenhum modelo é treinado (ver [Por que um agente com skills](#por-que-um-agente-com-skills)). Ela melhora por arquivos versionados, sempre com a mão do usuário:
 
 1. **Decisões** (`docs/product/decisions.json`): cada aceite, recusa ou adiamento, com o motivo, entra na pergunta seguinte. As 10 mais recentes vão inteiras; das antigas, vão o veredito, o título e o motivo, para o pedido não crescer sem limite. Como o título e a proposta foram escritos pelo modelo, cada decisão vira uma linha só, sem `<`, e não consegue abrir nem fechar um bloco do pedido (`compileMemory`).
 2. **Notas** (`agents/evals/grades.json`): o usuário dá de 0 a 2 às respostas dos casos de avaliação.
@@ -49,7 +75,7 @@ Nenhum modelo é treinado (ver D26). Ela melhora por arquivos versionados, sempr
 
 20 casos em `agents/evals/cases.json`: o que já existe, ideia recusada, falta de dados, lei, abuso, pedidos fora do papel. `npm run iris -- avaliar <caso>` roda um caso e confere o que dá para conferir sem julgamento (evidência existente, número de ideias, propostas proibidas, termos esperados). **Passar nas checagens não quer dizer que a resposta é boa**: a nota é do usuário.
 
-Rodar os casos chama o modelo de verdade (US$ 0,30 a 0,75 cada, estimado, nos três primeiros); por isso não entram no CI. O CI roda só os testes do pacote, que não chamam o modelo.
+Rodar os casos chama o modelo de verdade (US$ 0,30 a 0,75 cada, estimado, nos três primeiros); por isso não entram no CI. O CI roda só os 68 testes do pacote (`npm --prefix agents test`), que não chamam o modelo: barreira de leitura, opções do SDK, evidência, memória das decisões, comandos e notas.
 
 ## Langfuse
 
@@ -78,3 +104,7 @@ Limites conhecidos:
 ## OpenBot (em avaliação)
 
 O [openbot-hub/openbot](https://github.com/openbot-hub/openbot) pode servir de painel para os dois agentes. Pontos a conferir no teste: o acesso total é o padrão; no modo restrito, as configurações do projeto não são carregadas; a licença é só para uso não comercial.
+
+## Como manter
+
+Atualize esta pasta no mesmo PR que muda `agents/`, `.claude/agents/` ou `.claude/skills/iris-*`. As versões vêm do `agents/package-lock.json`, e o número de testes, da execução.

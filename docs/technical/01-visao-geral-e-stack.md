@@ -60,6 +60,7 @@ test/
 docs/
   review/                  # base de conhecimento do Rev (guias + resumos de docs oficiais)
   technical/               # esta documentação
+  agents/                  # agentes que apoiam o projeto: uso e material de estudo
   product/                 # decisões de produto que a Iris lê
 agents/                    # a Iris no terminal: pacote separado, fora da API
 .claude/agents/            # papéis do Rev e da Iris
@@ -108,16 +109,6 @@ Versões do `package-lock.json` em 18/12/2026.
 | supertest | 7.3.2 | Requisições HTTP nos e2e |
 | ESLint + typescript-eslint | 9.39.5 / 8.75.0 | Lint |
 | Prettier | 3.10.2 | Formatação de `src` e `test` |
-
-### Agentes (pacote `agents/`, fora da API)
-
-Versões do `agents/package-lock.json` em 30/12/2026. Uso e limites em [06-agentes.md](06-agentes.md).
-
-| Tecnologia | Versão | Papel |
-|---|---|---|
-| Claude Agent SDK | 0.3.358 | Roda a Iris no terminal, só com leitura |
-| @langfuse/otel + OpenTelemetry (`sdk-node`) | 6.3.0 / 0.223.3 | Traces da Iris, desligados sem as variáveis |
-| Zod | 4.6.7 | Formato da resposta, decisões e casos |
 
 ### Infraestrutura local
 

@@ -6,7 +6,6 @@
 |---|---|---|---|
 | Unitários | `src/**/*.spec.ts` | `npm test` (Jest, sem banco) | 147 testes: regras puras (catálogo, carrinho, estoque, frete, pedido, CPF, slug, Money), casos de uso das reservas, transação compartilhada, tokens, guards, env |
 | E2E | `test/*.e2e-spec.ts` | `npm run test:e2e` (Testcontainers sobe Postgres 17 e Redis 8 por suíte) | 139 testes em 11 suítes: health, auth, auth com Redis fora do ar, customers, catalog, cart, inventory, checkout, orders, jobs, servidor HTTP |
-| Agentes | `agents/test/*.test.ts` | `npm --prefix agents test` (node:test, sem chamar o modelo) | 68 testes: barreira de leitura, opções do SDK, evidência, memória das decisões, comandos, notas |
 
 Regras do projeto:
 
@@ -74,6 +73,4 @@ flowchart LR
 - **Base do Rev**: stack nova ou troca de versão minor/major atualiza o resumo em `docs/review/sources/` e o guia correspondente no mesmo commit.
 - **Commits**: em inglês, `tipo(escopo): resumo`, com o email noreply do GitHub (por `includeIf` em `~/Local/Estudos/`); só com aprovação explícita do usuário. Código, comentários e documentação em português.
 
-## Agentes
-
-Rev e Iris: papéis, limites, avaliação e como rodar em [06-agentes.md](06-agentes.md). Para estudar e melhorar: [07-estudo-agentes.md](07-estudo-agentes.md).
+Os agentes (Rev e Iris) têm documentação própria em [docs/agents/](../agents/README.md).

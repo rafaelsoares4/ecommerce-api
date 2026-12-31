@@ -1,6 +1,6 @@
 # Estudo: como os agentes funcionam e como melhorar
 
-Material de estudo sobre a Iris e o Rev. Como usar e quais são os limites: [06-agentes.md](06-agentes.md). Escrito em 30/12/2026.
+Material de estudo sobre a Iris e o Rev. Como usar e quais são os limites: [README.md](README.md). Escrito em 30/12/2026.
 
 **O que foi lido de verdade**: a transcrição de três palestras (marcadas com "transcrição lida") e as páginas citadas. Dos outros vídeos e playlists, só o título e o canal foram conferidos.
 

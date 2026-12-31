@@ -1,6 +1,6 @@
 # Agentes (`agents/`, `.claude/agents/`, `.claude/skills/`)
 
-Fonte: [sources/claude-agent-sdk.md](sources/claude-agent-sdk.md). Desenho e limites: [06-agentes.md](../technical/06-agentes.md).
+Fonte: [sources/claude-agent-sdk.md](sources/claude-agent-sdk.md). Desenho e limites: [docs/agents/](../agents/README.md).
 
 - [ ] A Iris continua só lendo: `tools` é lista fechada, `permissionMode` é `dontAsk`, o hook nega o que não conhece e usa `onFailure: 'block'`. Ferramenta nova é decisão do usuário. **P1** se abrir escrita, terminal ou rede.
 - [ ] O hook não filtra o resultado de `Grep` e `Glob`: arquivo que ela não pode ver está em `DENIED_READS`, com teste. **P1** se um `.env` puder aparecer numa busca.
