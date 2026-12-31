@@ -2,13 +2,16 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { AGENTS_DIR } from '../src/paths.ts';
+import { AGENTS_DIR } from '../src/core/paths.ts';
 
 /** Só caminhos que param antes de chamar o modelo ou gravar arquivo. */
-function cli(...args: string[]) {
+const cli = (...args: string[]) => run('src/cli.ts', args);
+const rev = (...args: string[]) => run('src/rev/cli.ts', args);
+
+function run(entry: string, args: string[]) {
   const { status, stdout, stderr } = spawnSync(
     process.execPath,
-    [join(AGENTS_DIR, 'src/cli.ts'), ...args],
+    [join(AGENTS_DIR, entry), ...args],
     {
       encoding: 'utf8',
       // Se uma recusa quebrar, a chamada morre numa porta fechada em vez de gastar o plano.
@@ -58,4 +61,18 @@ test('o erro sai sem caracteres de controle', () => {
 test('sem argumento mostra a ajuda; avaliar sem caso só lista', () => {
   assert.match(cli().stdout, /npm run iris/);
   assert.equal(cli('avaliar').stdout.trim().split('\n').length, 22);
+});
+
+test('os comandos do Rev: ajuda, lista, placar e recusas', () => {
+  assert.match(rev().stdout, /avaliar/);
+  assert.equal(rev('avaliar').stdout.trim().split('\n').length, 13);
+  assert.match(rev('placar').stdout, /Modelo: falso · versão do papel: [0-9a-f]{8}/);
+  for (const [args, message] of [
+    [['todos'], /Comando desconhecido/],
+    [['avaliar', 'nada'], /Caso não encontrado/],
+  ] as const) {
+    const result = rev(...args);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, message);
+  }
 });

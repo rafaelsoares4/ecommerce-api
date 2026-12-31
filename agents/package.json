@@ -10,7 +10,7 @@
   },
   "scripts": {
     "iris": "node src/cli.ts",
-    "rev:avaliar": "node src/rev-cli.ts",
+    "rev": "node src/rev/cli.ts",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "format": "prettier --write \"{src,test}/**/*.ts\"",

@@ -19,13 +19,13 @@ Retrato de 30/12. O que mudou desde então está na [seção 6](#6-o-que-fazer-a
 | Papel | Quem é, como responde, o que não faz | `.claude/agents/iris.md` | `.claude/agents/rev.md` |
 | Método | Passo a passo, aberto só quando o assunto pede | 3 skills em `.claude/skills/` | Guias em `docs/review/` |
 | Ferramentas | O que consegue fazer | Ler, buscar, abrir skill | Ler, buscar, terminal, web |
-| Barreira | O que o impede, mesmo se ele quiser | Regras do SDK e `guard.ts` | `rev-guard.ts` e as regras do projeto |
+| Barreira | O que o impede, mesmo se ele quiser | Regras do SDK e `agents/src/core/read-guard.ts` | `agents/src/rev/guard/` e as regras do projeto |
 | Memória | O que passa de uma conversa para outra | `decisions.json`, por `compileMemory` | Os guias, corrigidos por você |
 | Formato | Resposta que o código consegue conferir | `schema.ts` | Modelo de relatório |
 | Avaliação | Como saber se melhorou | 22 casos e suas notas | 13 mudanças, 10 com defeito plantado |
 | Registro | O que ele fez, passo a passo | Langfuse, desligado | A conversa no Claude Code |
 
-**Barreira é diferente de instrução.** "Não leia o `.env`" no papel é um pedido; o `guard.ts` negar a leitura é uma barreira. Texto escondido num arquivo pode convencer o modelo a ignorar um pedido, mas não muda o que o código nega.
+**Barreira é diferente de instrução.** "Não leia o `.env`" no papel é um pedido; o `agents/src/core/read-guard.ts` negar a leitura é uma barreira. Texto escondido num arquivo pode convencer o modelo a ignorar um pedido, mas não muda o que o código nega.
 
 ## 2. O que as fontes ensinam, aplicado aqui
 
@@ -134,7 +134,7 @@ Em ordem de retorno pelo esforço:
 | # | Melhoria | Situação em 31/12/2026 |
 |---|---|---|
 | 1 | Dar nota às respostas e rodar os casos que faltam | **Em andamento, depende de você.** No modelo gratuito, 6 dos 22 casos rodaram uma vez. `npm run iris -- placar` mostra o que falta |
-| 2 | Bloquear `.env` e pasta pessoal para o Rev | Feito: `rev-guard.ts` e `.claude/settings.json` |
+| 2 | Bloquear `.env` e pasta pessoal para o Rev | Feito: `agents/src/rev/guard/` e `.claude/settings.json` |
 | 3 | Casos do Rev: 10 defeitos plantados e 3 mudanças limpas | Escritos; faltam a sua aprovação e a primeira rodada |
 | 4 | Caso de injeção para a Iris | Escritos 2 casos; falta rodar |
 | 5 | Repetir cada caso 3 vezes | Feito |
@@ -174,7 +174,7 @@ Playlists e vídeos em inglês, salvo indicação. Assista com a pergunta na mã
 
 ### Semana 4: construir e observar
 
-- [Claude Agent SDK, workshop completo](https://www.youtube.com/watch?v=TqC1qOfiVcQ) (Thariq Shihipar, AI Engineer). Compare com `agents/src/iris.ts`.
+- [Claude Agent SDK, workshop completo](https://www.youtube.com/watch?v=TqC1qOfiVcQ) (Thariq Shihipar, AI Engineer). Compare com `agents/src/core/runner.ts` e `agents/src/iris/agent.ts`.
 - Playlist [Full Workshops, World's Fair 2026](https://www.youtube.com/playlist?list=PLdaH-g_u9XSM) (AI Engineer).
 - [Langfuse em 10 minutos](https://www.youtube.com/watch?v=2E8iTvGo9Hs) (canal oficial).
 
@@ -187,6 +187,6 @@ Playlists e vídeos em inglês, salvo indicação. Assista com a pergunta na mã
 
 1. Leia três respostas com `npm run iris -- ver <execução>` e escreva um erro de cada. Compare com a seção 3.
 2. Dê nota a uma: `npm run iris -- nota <caso> <execução> passa|nao-passa "motivo"`.
-3. Em `guard.ts`, apague a entrada do `Read` no `Map` (cinco linhas) e rode `npm --prefix agents test`. Quais testes caem, e por quê? Desfaça.
-4. Escreva um caso novo em `cases.json` a partir de um erro que você viu.
+3. Em `agents/src/core/read-guard.ts`, apague a entrada do `Read` no `Map` (cinco linhas) e rode `npm --prefix agents test`. Quais testes caem, e por quê? Desfaça.
+4. Escreva um caso novo em `agents/evals/iris/cases.json` a partir de um erro que você viu.
 5. Plante um defeito numa branch de teste, como ler e gravar estoque em dois passos, e chame o Rev. Ele achou? Quantos pontos eram falsos?

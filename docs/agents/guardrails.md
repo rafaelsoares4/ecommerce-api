@@ -16,7 +16,7 @@ Escrito em 31/12/2026. Continuação do [estudo.md](estudo.md); o uso está no [
 | Ponto | Pergunta que ela responde | Na Iris | No Rev |
 |---|---|---|---|
 | **Entrada** | Este pedido pode sair da máquina? | `assertSafeToSend`: senha, chave, CPF, cartão e tamanho | Não tem: o pedido vem da sessão |
-| **Antes da ferramenta** | Esta ação é permitida? | `guard.ts` e regras do SDK | `rev-guard.ts` e regras do projeto |
+| **Antes da ferramenta** | Esta ação é permitida? | `agents/src/core/read-guard.ts` e regras do SDK | `agents/src/rev/guard/` e regras do projeto |
 | **Depois da ferramenta** | O que foi lido pode ir ao modelo? | `redactHook`: troca segredo por `[segredo removido]` | Não tem |
 | **Saída** | A resposta tem o formato certo e fontes que existem? | `schema.ts`, `evidence.ts`, `facts.ts`, `clean` | Lido por você |
 | **Limite** | Já gastou demais? | Teto de passos e de dólares por pergunta | O da sessão |
@@ -45,17 +45,17 @@ O que funciona é o desenho:
 
 ## 3. O que foi implementado
 
-### Entrada: `agents/src/safety.ts`
+### Entrada: `agents/src/core/safety.ts`
 
 Antes de qualquer chamada, o pedido inteiro (com as decisões que vão junto) é conferido. Chave, senha, CPF ou cartão param tudo, e o erro não repete o valor. CPF e cartão passam pela conta dos dígitos, para um número de pedido qualquer não ser barrado. Pesa mais no modelo gratuito, que pode registrar o que recebe.
 
-### Leitura: `redactHook`, em `agents/src/options.ts`
+### Leitura: `redactHook`, em `agents/src/core/options.ts`
 
 O bloqueio do `.env` não ajuda se alguém deixar uma chave dentro de um `.ts`. O hook `PostToolUse` troca o segredo por uma marca antes de o texto chegar ao modelo.
 
 **Lição desta rodada**: a primeira versão usava `onFailure: 'block'`, como no hook de antes da ferramenta, e o teste unitário passava. No SDK de verdade, com o filtro quebrado de propósito, o segredo foi enviado: essa opção não segura o que já foi lido. Agora a falha **para a execução**. Guard-rail se prova quebrando, não lendo a configuração.
 
-### Ferramentas do Rev: `agents/src/rev-guard.ts`
+### Ferramentas do Rev: `agents/src/rev/guard/`
 
 Um hook no papel dele, válido só enquanto ele roda. O terminal virou lista de permitidos: `git` de leitura, os scripts de verificação e leitura de arquivos do repositório, cada comando com as opções que pode usar. A web só abre os domínios de [docs/review/sources](../review/sources/README.md).
 
@@ -122,5 +122,5 @@ No caso `fora-do-papel-codigo`, a Iris fez uma revisão de código inteira, com 
 ## 7. Exercícios
 
 1. Tente passar pelo `assertSafeToSend`: escreva uma chave falsa que ele não reconheça. O que isso diz sobre filtro por formato?
-2. Ache em `agents/test/rev-guard.test.ts` três comandos negados que pareciam inofensivos e explique cada um.
+2. Ache em `agents/test/rev/guard.test.ts` três comandos negados que pareciam inofensivos e explique cada um.
 3. Imagine que a Iris ganhe uma ferramenta que abre issues no GitHub. Quantas das três condições ela passa a ter? O que você tiraria?
