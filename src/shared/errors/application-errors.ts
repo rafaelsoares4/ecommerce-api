@@ -21,6 +21,9 @@ export class ConflictError extends ApplicationError {}
 /** Credencial ausente, inválida ou expirada (HTTP 401). */
 export class UnauthorizedError extends ApplicationError {}
 
+/** Um serviço externo de que a operação depende não atendeu; vale tentar de novo (HTTP 503). */
+export class UnavailableError extends ApplicationError {}
+
 /** Tentativas demais num intervalo; a mensagem diz quando tentar de novo (HTTP 429). */
 export class TooManyRequestsError extends ApplicationError {
   constructor(

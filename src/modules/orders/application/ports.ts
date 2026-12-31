@@ -38,6 +38,7 @@ export interface OrderSummary {
   totalCents: number;
   expiresAt: Date;
   paidAt: Date | null;
+  refundedAt: Date | null;
   cancelReason: CancelReason | null;
   createdAt: Date;
 }
@@ -57,6 +58,7 @@ export interface OrderForChange {
   status: OrderStatus;
   expiresAt: Date;
   paidAt: Date | null;
+  refundedAt: Date | null;
   items: { variantId: string; quantity: number }[];
 }
 
@@ -97,6 +99,7 @@ export interface OrderRepository {
   /** Dentro da transação, depois do `lock`: uma relação só, porque a conexão é uma. */
   findForChange(id: string): Promise<OrderForChange | null>;
   updateStatus(id: string, change: StatusUpdate): Promise<void>;
+  markRefunded(id: string, at: Date): Promise<void>;
   /** Com `ownerId`, só encontra o pedido desse cliente. */
   find(id: string, ownerId?: string): Promise<Order | null>;
   list(filter: {

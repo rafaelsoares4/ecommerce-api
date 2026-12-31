@@ -7,11 +7,13 @@ import {
   NotFoundError,
   TooManyRequestsError,
   UnauthorizedError,
+  UnavailableError,
 } from './application-errors';
 
 const STATUS: ReadonlyArray<[new (...args: never[]) => ApplicationError, HttpStatus, string]> = [
   [UnauthorizedError, HttpStatus.UNAUTHORIZED, 'Unauthorized'],
   [TooManyRequestsError, HttpStatus.TOO_MANY_REQUESTS, 'Too Many Requests'],
+  [UnavailableError, HttpStatus.SERVICE_UNAVAILABLE, 'Service Unavailable'],
   [NotFoundError, HttpStatus.NOT_FOUND, 'Not Found'],
   [ConflictError, HttpStatus.CONFLICT, 'Conflict'],
   [DomainError, HttpStatus.UNPROCESSABLE_ENTITY, 'Unprocessable Entity'],

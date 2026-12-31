@@ -10,6 +10,7 @@ export const PERMISSIONS = [
   'inventory:write',
   'orders:read',
   'orders:write',
+  'payments:read',
   'shipping:read',
   'shipping:write',
 ] as const;

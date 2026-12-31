@@ -4,6 +4,9 @@ const valid = {
   DATABASE_URL: 'postgresql://user:pass@localhost:5433/db?schema=public',
   REDIS_URL: 'redis://localhost:6380',
   JWT_SECRET: 'k'.repeat(32),
+  PAYMENT_GATEWAY_URL: 'http://localhost:3334',
+  PAYMENT_GATEWAY_API_KEY: 'g'.repeat(32),
+  PAYMENT_WEBHOOK_SECRETS: 'w'.repeat(32),
 };
 
 describe('validateEnv', () => {
@@ -17,6 +20,7 @@ describe('validateEnv', () => {
       SHIPPING_DEFAULT_CENTS: 1990,
       SHIPPING_FREE_ABOVE_CENTS: 29900,
       JOBS_ENABLED: true,
+      PAYMENT_WEBHOOK_SECRETS: ['w'.repeat(32)],
     });
   });
 
@@ -38,6 +42,31 @@ describe('validateEnv', () => {
     expect(() => validateEnv({ ...valid, JWT_SECRET: JWT_SECRET_PLACEHOLDER })).toThrow(
       /troque o valor de exemplo/,
     );
+  });
+
+  it('aceita dois segredos de webhook durante a troca, e recusa um curto, vazio ou de exemplo', () => {
+    const [novo, antigo] = ['n'.repeat(32), 'a'.repeat(32)];
+    const withSecrets = (list: string) =>
+      validateEnv({ ...valid, PAYMENT_WEBHOOK_SECRETS: list }).PAYMENT_WEBHOOK_SECRETS;
+    expect(withSecrets(`${novo}, ${antigo}`)).toEqual([novo, antigo]);
+    for (const bad of ['', `${novo},`, `${novo},curto`, `troque-${novo}`]) {
+      expect(() => withSecrets(bad)).toThrow(/PAYMENT_WEBHOOK_SECRETS/);
+    }
+  });
+
+  it('recusa endereço de gateway com caminho, que se perderia nas chamadas', () => {
+    const withUrl = (url: string) => () => validateEnv({ ...valid, PAYMENT_GATEWAY_URL: url });
+    expect(withUrl('https://gateway.exemplo:8443/')).not.toThrow();
+    for (const bad of ['https://gateway.exemplo/v1', 'ftp://gateway.exemplo', 'gateway']) {
+      expect(withUrl(bad)).toThrow(/PAYMENT_GATEWAY_URL/);
+    }
+  });
+
+  it('em produção, só aceita gateway com https', () => {
+    const production = (url: string) => () =>
+      validateEnv({ ...valid, NODE_ENV: 'production', PAYMENT_GATEWAY_URL: url });
+    expect(production('https://gateway.exemplo')).not.toThrow();
+    expect(production('http://gateway.exemplo')).toThrow(/em produção, use https/);
   });
 
   it('falha com NODE_ENV desconhecido', () => {

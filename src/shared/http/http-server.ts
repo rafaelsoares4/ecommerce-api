@@ -37,11 +37,28 @@ export function createHttpAdapter(): FastifyAdapter {
  */
 export const HTTP_APP_OPTIONS = { bodyParser: false } as const;
 
+/**
+ * Config de rota (`@RouteConfig(RAW_BODY)`): ela recebe o corpo como Buffer, sem interpretar,
+ * para conferir uma assinatura antes.
+ */
+export const RAW_BODY = { rawBody: true } as const;
+
 /** Configuração aplicada antes de a aplicação registrar as rotas. */
 export function configureHttpApp(app: NestFastifyApplication): void {
   const server = app.getHttpAdapter().getInstance();
   // A API só aceita JSON: corpo de outro tipo (formulário, texto, XML) recebe 415.
   server.removeContentTypeParser('text/plain');
+  // O mesmo parser JSON do Fastify, com a recusa de `__proto__`, menos nas rotas `rawBody`.
+  const parseJson = server.getDefaultJsonParser('error', 'error');
+  server.addContentTypeParser<Buffer>(
+    'application/json',
+    { parseAs: 'buffer' },
+    (request, body, done) => {
+      const config = request.routeOptions.config as Partial<typeof RAW_BODY>;
+      if (config.rawBody) return done(null, body);
+      return parseJson(request, body.toString('utf8'), done);
+    },
+  );
   server.addHook('onSend', async (_request, reply, payload) => {
     void reply.headers(SECURITY_HEADERS);
     // Quem quiser cache (uma vitrine pública, no futuro) define o próprio Cache-Control.

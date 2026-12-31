@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { NotFoundError } from '../../../shared/errors/application-errors';
+import { DomainError, NotFoundError } from '../../../shared/errors/application-errors';
 import { StockLevels } from '../../inventory/application/stock-levels';
 import { StockReservations } from '../../inventory/application/stock-reservations';
 import { InsufficientStockError, orderHolder } from '../../inventory/inventory.module';
@@ -7,6 +7,7 @@ import {
   acceptsPayment,
   assertTransition,
   PaymentRefusedError,
+  refundPending,
   type CancelReason,
 } from '../domain/order';
 import {
@@ -62,6 +63,15 @@ export class OrderLifecycle {
         actorId: null,
         paidAt: now,
       });
+    });
+  }
+
+  /** O dinheiro do pedido pago e cancelado voltou ao cliente. Repetir não tem efeito. */
+  markRefunded(id: string): Promise<void> {
+    return this.change(id, undefined, async (order) => {
+      if (order.refundedAt !== null) return;
+      if (!refundPending(order)) throw new DomainError('Este pedido não tem reembolso pendente');
+      await this.orders.markRefunded(id, this.clock.now());
     });
   }
 

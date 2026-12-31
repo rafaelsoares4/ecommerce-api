@@ -48,6 +48,7 @@ function customerSummary(order: OrderSummary) {
     /** Até quando pagar; null quando não há mais o que pagar. */
     payUntil: order.status === 'PENDING' ? order.expiresAt : null,
     paidAt: order.paidAt,
+    refundedAt: order.refundedAt,
     cancelReason: order.cancelReason,
     refundPending: refundPending(order),
     createdAt: order.createdAt,
