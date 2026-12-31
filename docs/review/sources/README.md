@@ -2,7 +2,7 @@
 
 O Rev decide com base nestas fontes, nesta ordem. Quando duas fontes discordam, vale a mais alta da lista.
 
-1. **O código instalado.** `package-lock.json` diz qual versão roda. Os tipos e o código em `node_modules/<pacote>` dizem como ela se comporta. Na dúvida sobre uma API, o Rev confere ali (`.d.ts`, `CHANGELOG.md`) ou roda um trecho com `node -e`.
+1. **O código instalado.** `package-lock.json` diz qual versão roda. Os tipos e o código em `node_modules/<pacote>` dizem como ela se comporta. Na dúvida sobre uma API, o Rev confere ali (`.d.ts`, `CHANGELOG.md`, o código) ou roda um teste existente.
 2. **A documentação oficial da versão instalada.** Os resumos desta pasta foram lidos nas páginas oficiais e têm a data de leitura. Se um resumo não cobrir a dúvida, o Rev consulta a página oficial, no endereço da versão certa (ver "Armadilhas de versão").
 3. **As decisões do projeto:** [ARCHITECTURE.md](../../../ARCHITECTURE.md). Ele vence as boas práticas genéricas quando escolhe outro caminho de propósito.
 4. **Os guias de revisão:** [../](../README.md). São os checklists derivados das três fontes acima.
